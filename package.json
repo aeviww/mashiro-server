@@ -1,0 +1,15 @@
+{
+  "name": "mashiro-server",
+  "private": true,
+  "packageManager": "bun@1.3.6",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n core,auth,web -c cyan,yellow,magenta \"bun run --cwd apps/core dev\" \"bun run --cwd apps/auth dev\" \"bun run --cwd apps/web dev\"",
+    "test": "node --test apps/analytics/server.test.mjs apps/share/src/app.test.mjs apps/auth/auth.test.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

@@ -1,0 +1,40 @@
+@import "tailwindcss" source(none);
+@source "../";
+
+@theme {
+  --font-sans: "Manrope Variable", system-ui, sans-serif;
+  --color-page: #0c0b0e;
+  --color-panel: #19171c;
+  --color-control: #29252c;
+  --color-hover: #473642;
+  --color-accent: #ffa8cf;
+  --color-muted: #bbb7c0;
+  --color-subtle: #aaa5af;
+  --animate-open: open .25s ease-out;
+  --animate-wave: wave .8s cubic-bezier(.16, 1, .3, 1);
+
+  @keyframes open {
+    from { opacity: 0; transform: translateY(8px) }
+  }
+  @keyframes wave {
+    from { opacity: 0; scale: .8; rotate: 0deg }
+    to { opacity: 1; scale: 1; rotate: -9deg }
+  }
+}
+
+@layer base {
+  html { @apply scheme-dark bg-page text-zinc-50 selection:bg-accent selection:text-page; }
+  #__nuxt { @apply flex min-h-svh flex-col; }
+  main { @apply flex-1; }
+  button { @apply cursor-pointer; }
+  a, button { @apply motion-safe:transition-colors; }
+  :focus-visible { @apply outline-2 outline-offset-4 outline-accent; }
+}
+
+@utility container-site {
+  @apply mx-auto w-9/10 max-w-280;
+}
+
+@utility account-action {
+  @apply mt-3 flex w-full items-center gap-3 rounded-xl bg-control p-4 enabled:hover:bg-hover;
+}

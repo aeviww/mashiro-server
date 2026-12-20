@@ -1,0 +1,10 @@
+{
+  "name": "@mashiro/core",
+  "private": true,
+  "scripts": { "dev": "node --watch --env-file-if-exists=../share/.env --env-file-if-exists=../../.env server.mjs" },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "fastify": "^5.12.10",
+    "zod": "^4.0.0"
+  }
+}

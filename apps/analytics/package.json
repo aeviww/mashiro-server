@@ -1,0 +1,11 @@
+{
+  "name": "@mashiro/analytics",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "fastify": "^5.12.10"
+  }
+}

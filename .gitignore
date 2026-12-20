@@ -1,0 +1,11 @@
+node_modules/
+.nuxt/
+.output/
+.cache/
+.env
+.env.*
+!.env.example
+*.log
+/apps/share/data/
+/apps/auth/*.sqlite*
+/apps/auth/.postgres/

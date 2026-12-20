@@ -1,0 +1,16 @@
+{
+  "name": "@mashiro/auth",
+  "private": true,
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env dev.mjs",
+    "start": "node --env-file-if-exists=../../.env server.mjs"
+  },
+  "dependencies": {
+    "fastify": "^5.12.10",
+    "@fastify/cookie": "^11.0.2",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "embedded-postgres": "17.12.0-beta.19"
+  }
+}

@@ -1,0 +1,11 @@
+services:
+  analytics:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTHOG_KEY: ${POSTHOG_KEY:?Set POSTHOG_KEY in .env}
+    ports:
+      - "127.0.0.1:8788:8788"

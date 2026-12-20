@@ -1,0 +1,21 @@
+{
+  "name": "@mashiro/web",
+  "dependencies": {
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.48",
+    "vue-router": "^5.0.0",
+    "@nuxt/icon": "^2.6.5",
+    "@iconify-json/tabler": "^1.2.0",
+    "@iconify-json/fa6-brands": "^1.2.0",
+    "@fontsource-variable/manrope": "^5.2.0"
+  },
+  "private": true,
+  "scripts": {
+    "dev": "nuxt dev --host 127.0.0.1"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@tailwindcss/vite": "4",
+    "tailwindcss": "4"
+  }
+}
