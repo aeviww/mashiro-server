@@ -19,7 +19,8 @@ const { public: { commit } } = useRuntimeConfig()
       <p>Автор - <a class="text-zinc-200" href="https://github.com/aeviww">aeviww</a>. Проект не связан с Яндексом.</p>
       <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="О проекте">
         <a v-if="commit" :href="'https://github.com/aeviww/mashiro-server/commit/' + commit"
-          class="inline-flex items-center gap-1 font-mono" :title="'Коммит ' + commit">
+          class="inline-flex items-center gap-1 font-mono" :aria-label="'Коммит сайта ' + commit.slice(0, 7)"
+          :title="'Открыть коммит ' + commit + ' на GitHub'">
           <Icon name="tabler:git-commit" size="16" />{{ commit.slice(0, 7) }}
         </a>
         <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a>
