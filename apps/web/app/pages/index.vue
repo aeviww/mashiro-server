@@ -13,14 +13,79 @@ const screens = [
   { title: 'Статистика', image: '/screenshot_05.png', alt: 'График прослушиваний за неделю' },
 ]
 const current = ref(screens[0])
+
+const downloadButton = ref(null)
+const offset = ref({ x: 0, y: 0 })
+const target = { x: 0, y: 0 }
+let frame = 0
+let lastTime = 0
+
+function resetPull() {
+  target.x = 0
+  target.y = 0
+  schedule()
+}
+
+function schedule() {
+  if (frame) return
+  lastTime = performance.now()
+  frame = requestAnimationFrame(tick)
+}
+
+function tick(time) {
+  const dt = Math.min(time - lastTime, 32) / 1000
+  lastTime = time
+  const ease = 1 - Math.exp(-dt * 12)
+  const x = offset.value.x + (target.x - offset.value.x) * ease
+  const y = offset.value.y + (target.y - offset.value.y) * ease
+
+  if (Math.abs(target.x - x) < 0.05 && Math.abs(target.y - y) < 0.05) {
+    offset.value = { x: target.x, y: target.y }
+    frame = 0
+    return
+  }
+
+  offset.value = { x, y }
+  frame = requestAnimationFrame(tick)
+}
+
+function onPointerMove(event) {
+  if (event.pointerType !== 'mouse' || !downloadButton.value) return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+  const rect = downloadButton.value.getBoundingClientRect()
+  const centerX = rect.left - offset.value.x + rect.width / 2
+  const centerY = rect.top - offset.value.y + rect.height / 2
+  const dx = event.clientX - centerX
+  const dy = event.clientY - centerY
+  const edgeDistance = Math.hypot(
+    Math.max(Math.abs(dx) - rect.width / 2, 0),
+    Math.max(Math.abs(dy) - rect.height / 2, 0),
+  )
+  const radius = 140
+
+  if (edgeDistance > radius) {
+    resetPull()
+    return
+  }
+
+  const strength = 0.14 * (1 - edgeDistance / radius)
+  target.x = Math.max(-8, Math.min(8, dx * strength))
+  target.y = Math.max(-5, Math.min(5, dy * strength))
+  schedule()
+}
+
+onBeforeUnmount(() => {
+  if (frame) cancelAnimationFrame(frame)
+})
 </script>
 
 <template>
   <main class="isolate overflow-hidden text-center">
-    <section class="px-[5%] pt-[clamp(38px,6vh,85px)]">
+    <section class="px-[5%] pt-[clamp(38px,6vh,85px)]" @pointermove="onPointerMove" @pointerleave="resetPull">
       <h1 class="text-[clamp(28px,8.6vw,80px)] leading-[1.08] font-[750] tracking-[-.04em]">Кастомный клиент<br>Яндекс Музыки</h1>
       <p class="mx-auto my-6 max-w-[590px] text-[clamp(16px,1.6vw,19px)] text-balance text-muted">В mashiro можно настроить плеер под себя, читать тексты песен и смотреть статистику прослушиваний.</p>
-      <a class="group inline-flex items-center gap-3 rounded-full bg-white px-7 py-3.5 font-semibold text-page hover:bg-accent" href="https://github.com/aeviww/yandex-music-client/releases/latest">
+      <a ref="downloadButton" class="group inline-flex items-center gap-3 rounded-full bg-white px-7 py-3.5 font-semibold text-page will-change-transform hover:bg-accent" :style="{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }" href="https://github.com/aeviww/yandex-music-client/releases/latest">
         <Icon name="tabler:download" size="21" class="motion-safe:transition-transform motion-safe:group-hover:translate-y-0.5" /> Скачать mashiro
       </a>
     </section>
