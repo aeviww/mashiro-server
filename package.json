@@ -7,7 +7,9 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n core,auth,web -c cyan,yellow,magenta \"bun run --cwd apps/core dev\" \"bun run --cwd apps/auth dev\" \"bun run --cwd apps/web dev\"",
-    "test": "node --test apps/analytics/server.test.mjs apps/share/src/app.test.mjs apps/auth/auth.test.mjs"
+    "check:web": "node scripts/check-web.mjs",
+    "check:routes": "node scripts/check-routes.mjs",
+    "test": "node --test apps/web/server/lib/site.test.mjs apps/core/catalog/routes.test.mjs apps/web/app/lib/theme/file.test.mjs apps/analytics/server.test.mjs apps/share/src/app.test.mjs apps/auth/auth.test.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
