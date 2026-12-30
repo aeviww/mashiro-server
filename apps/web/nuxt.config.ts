@@ -30,6 +30,7 @@ export default defineNuxtConfig({
     },
     "/api/health": { proxy: `${core}/api/health` },
     "/api/v1/addons": { proxy: `${core}/api/v1/addons` },
+    "/api/v1/themes": { proxy: `${core}/api/v1/themes` },
     "/share": { proxy: `${core}/share` },
     "/share/api/tracks": { proxy: `${core}/api/tracks` },
     "/share/api/tracks/**": { proxy: `${core}/api/tracks/**` },
@@ -37,6 +38,7 @@ export default defineNuxtConfig({
     "/t/**": { proxy: `${core}/t/**` },
     "/api/tracks": { proxy: `${core}/api/tracks` },
     "/api/tracks/**": { proxy: `${core}/api/tracks/**` },
+    "/auth/themes/publish": { proxy: `${core}/auth/themes/publish` },
     "/auth/**": {
       proxy: {
         to: `http://127.0.0.1:${authPort}/auth/**`,
