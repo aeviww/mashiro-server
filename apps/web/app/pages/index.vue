@@ -91,10 +91,10 @@ onBeforeUnmount(() => {
     </section>
 
     <section class="relative mx-auto mt-[clamp(44px,7vh,82px)] mb-[8vw] w-9/10 max-w-270" aria-label="Интерфейс mashiro">
-      <div aria-hidden="true" class="absolute -top-1/4 -left-[30%] -z-10 h-[115%] w-[160%] -rotate-9 bg-[radial-gradient(ellipse,#b83b73,#82304588_39%,transparent_70%)]"></div>
-      <div class="mb-5 inline-flex w-full rounded-full border border-white/10 bg-[#211e24] p-1 sm:w-auto">
+      <div aria-hidden="true" class="absolute -top-1/4 -left-[30%] -z-10 h-[115%] w-[160%] -rotate-9 [background:var(--mashiro-glow)]"></div>
+      <div class="mb-5 inline-flex w-full rounded-full border border-white/10 bg-(--mashiro-tabs) p-1 sm:w-auto">
         <button v-for="screen in screens" :key="screen.image"
-          class="flex-auto rounded-full px-1 py-2 text-xs text-zinc-300 hover:text-white aria-pressed:bg-[#423c44] aria-pressed:text-white sm:px-5 sm:text-sm"
+          class="flex-auto rounded-full px-1 py-2 text-xs text-zinc-300 hover:text-white aria-pressed:bg-(--mashiro-active) aria-pressed:text-white sm:px-5 sm:text-sm"
           :aria-pressed="current.image === screen.image" @click="current = screen">
           {{ screen.title }}
         </button>

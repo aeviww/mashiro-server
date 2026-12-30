@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 export class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -5,11 +6,12 @@ export class HttpError extends Error {
   }
 }
 
-export function sendHtml(reply, html) {
+export function sendHtml(reply, render) {
+  const nonce = randomBytes(18).toString("base64");
   return reply.type("text/html; charset=utf-8").header(
     "Content-Security-Policy",
-    "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
-  ).send(html);
+    `default-src 'none'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+  ).send(render(nonce));
 }
 
 export function parseRange(header, size) {
@@ -26,14 +28,4 @@ export function parseRange(header, size) {
     return { invalid: true };
   }
   return { start, end };
-}
-
-export function requestBaseUrl(req, config) {
-  if (config.publicBase) return config.publicBase;
-  const forwarded = config.trustProxy
-    ? String(req.headers["x-forwarded-proto"] || "")
-    : "";
-  const proto =
-    forwarded.split(",")[0].trim() || (req.socket.encrypted ? "https" : "http");
-  return `${proto}://${req.headers.host}`;
 }

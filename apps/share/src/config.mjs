@@ -28,7 +28,7 @@ export function loadConfig(env = process.env) {
     port: positiveInt(env.PORT, 8787),
     dataDir: resolve(env.DATA_DIR || join(ROOT, "data")),
     token: envToken,
-    publicBase: (env.PUBLIC_BASE_URL || "").trim().replace(/\/+$/, ""),
+    publicBase: (env.PUBLIC_BASE_URL?.trim() || env.WEB_ORIGIN?.trim() || "https://themashiro.cv").replace(/\/+$/, "").replace(/\/share$/, ""),
     publicDir: join(ROOT, "public"),
     trustProxy: env.TRUST_PROXY === "1",
     maxAudioBytes: positiveInt(env.MAX_UPLOAD_MB, 80) * 1024 * 1024,

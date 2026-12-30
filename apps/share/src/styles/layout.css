@@ -1,0 +1,67 @@
+@font-face {
+  font-family: Manrope;
+  src: url(/share/latin.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Manrope;
+  src: url(/share/cyrillic.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+html { color-scheme: dark; background: var(--mashiro-page); }
+* { box-sizing: border-box; }
+::selection { background: var(--mashiro-accent); color: var(--mashiro-page); }
+body {
+  width: min(90%, 1120px);
+  min-height: 100svh;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  color: var(--mashiro-text);
+  font: 16px/1.5 Manrope, system-ui, sans-serif;
+}
+a { color: inherit; text-decoration: none; }
+a:hover, .error-code { color: var(--mashiro-accent); }
+button { border: 0; cursor: pointer; color: inherit; font: inherit; }
+:focus-visible { outline: 2px solid var(--mashiro-accent); outline-offset: 4px; }
+header, .brand, .controls, .timeline {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+header { justify-content: space-between; }
+header { padding: 20px 0; position: relative; z-index: 1; }
+.brand { font-size: 24px; font-weight: 700; letter-spacing: -.025em; gap: 8px; }
+.brand img { width: 1.5em; }
+summary {
+  cursor: pointer;
+  list-style: none;
+  color: var(--mashiro-nav);
+  background: var(--mashiro-control);
+  border-radius: 999px;
+  padding: 9px 18px;
+}
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; display: inline-block; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); margin-left: 10px; }
+details[open] summary, summary:hover { color: var(--mashiro-accent); }
+details p {
+  position: absolute;
+  top: 90%;
+  right: 0;
+  width: min(100%, 340px);
+  padding: 20px;
+  background: var(--mashiro-panel);
+  border: 1px solid #ffffff20;
+  border-radius: 18px;
+  box-shadow: 0 16px 48px #0009;
+}
+details a { display: block; margin-top: 12px; color: var(--mashiro-accent); }
+main { margin: auto; padding: 28px 0 48px; width: 100%; text-align: center; }
+h1, p { margin: 0; overflow-wrap: anywhere; }
+h1 { font-size: clamp(32px, 4vw, 56px); line-height: 1.1; font-weight: 750; letter-spacing: -.04em; text-wrap: balance; }
+.plain p { margin: 16px auto 28px; color: var(--mashiro-muted); }
+.btn { display: inline-block; padding: 14px 28px; background: white; color: var(--mashiro-page); border-radius: 999px; font-weight: 600; }
+.btn:hover { background: var(--mashiro-accent); color: var(--mashiro-page); }

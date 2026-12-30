@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 function createBuckets(windowMs) {
   const buckets = new Map();
   let operations = 0;
@@ -7,6 +8,7 @@ function createBuckets(windowMs) {
     let current = buckets.get(key);
     if (!current || now - current.start >= windowMs) {
       current = { start: now, count: 0, bytes: 0 };
+      if (buckets.size >= 10000 && !buckets.has(key)) buckets.delete(buckets.keys().next().value);
       buckets.set(key, current);
     }
 
@@ -66,12 +68,10 @@ export function createAmountLimiter({ windowMs, max }) {
 }
 
 export function clientIp(req, config) {
-  if (config.trustProxy) {
-    const forwarded = String(req.headers["x-forwarded-for"] || "")
-      .split(",")[0]
-      .trim();
-    if (forwarded) return forwarded;
+  const address = (req.socket.remoteAddress || "unknown").replace(/^::ffff:/, "");
+  if (config.trustProxy && (address === "127.0.0.1" || address === "::1")) {
+    const forwarded = String(req.headers["x-forwarded-for"] || "").split(",").at(-1).trim();
+    if (isIP(forwarded)) return forwarded;
   }
-  const address = req.socket.remoteAddress || "unknown";
-  return address.startsWith("::ffff:") ? address.slice(7) : address;
+  return address;
 }

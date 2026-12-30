@@ -1,15 +1,17 @@
 @import "tailwindcss" source(none);
+@import "../../../share/public/palette.css";
+@import "../../../share/public/footer.css";
 @source "../";
 
 @theme {
   --font-sans: "Manrope Variable", system-ui, sans-serif;
-  --color-page: #0c0b0e;
-  --color-panel: #19171c;
-  --color-control: #29252c;
-  --color-hover: #473642;
-  --color-accent: #ffa8cf;
-  --color-muted: #bbb7c0;
-  --color-subtle: #aaa5af;
+  --color-page: var(--mashiro-page);
+  --color-panel: var(--mashiro-panel);
+  --color-control: var(--mashiro-control);
+  --color-hover: var(--mashiro-hover);
+  --color-accent: var(--mashiro-accent);
+  --color-muted: var(--mashiro-muted);
+  --color-subtle: var(--mashiro-subtle);
   --animate-open: open .25s ease-out;
   --animate-wave: wave .8s cubic-bezier(.16, 1, .3, 1);
 
