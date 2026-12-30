@@ -1,3 +1,7 @@
+import { clientIp, createCountLimiter } from "../share/src/rateLimit.mjs";
+import { accountRoutes } from "./routes/accounts.mjs";
+import { desktopRoutes } from "./routes/desktop.mjs";
+import { passkeyRoutes } from "./routes/passkeys.mjs";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import { configuredProviders } from "./oauth/providers.mjs";
@@ -5,9 +9,13 @@ import { loginRoutes } from "./routes/login.mjs";
 import { sessionRoutes } from "./routes/session.mjs";
 
 export function createAuth({ db, env = process.env, send = fetch }) {
-  const app = Fastify();
+  const app = Fastify({ bodyLimit: 65536 });
   const localOrigin = `http://127.0.0.1:${env.NUXT_PORT || 3000}`;
   const origin = new URL(env.WEB_ORIGIN || localOrigin).origin;
+  if (!origin.startsWith("https:") && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
+    throw new Error("WEB_ORIGIN requires HTTPS outside localhost");
+  }
+  const issuance = createCountLimiter({ max: 60, windowMs: 60000 });
   const providers = configuredProviders(env, origin);
   const cookies = {
     path: "/auth",
@@ -16,14 +24,51 @@ export function createAuth({ db, env = process.env, send = fetch }) {
     secure: origin.startsWith("https:"),
   };
 
+  app.setErrorHandler((error, req, reply) => {
+    const status = error.statusCode || 500;
+    if (status >= 500) req.log.error({ requestId: req.id, code: error.code }, "Auth failed");
+    return reply.code(status).send({ error: status >= 500 ? "Auth unavailable" : "Bad request" });
+  });
+  // Internal only. The web proxy exposes /auth/**, never /ready.
+  app.get("/ready", { exposeHeadRoute: false }, async (_, reply) => {
+    await db.query("SELECT 1 FROM mashiro_auth.sessions LIMIT 0");
+    return reply.code(204).send();
+  });
   app.register(cookie);
   app.addHook("onRequest", async (req, reply) => {
+    reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("X-Frame-Options", "DENY");
     reply.header("Cache-Control", "no-store");
     reply.header("Referrer-Policy", "no-referrer");
+    if (["POST", "DELETE"].includes(req.method)) {
+      const native = req.routeOptions.url === "/auth/desktop/approve";
+      if (native ? req.headers.origin !== undefined : req.headers.origin !== origin) {
+        return reply.code(403).send();
+      }
+    }
+    if (/\/(login|link|options|start)$/.test(req.routeOptions.url)) {
+      const result = issuance.take(clientIp(req, { trustProxy: env.TRUST_PROXY === "1" }));
+      if (!result.ok) return reply.header("Retry-After", result.retryAfter).code(429).send();
+    }
   });
+
+  const cleanup = setInterval(async () => {
+    try {
+      for (const table of ["attempts", "sessions", "challenges"]) {
+        await db.query(`DELETE FROM mashiro_auth.${table} WHERE expires_at <= now()`);
+      }
+    } catch (error) {
+      app.log.error(error);
+    }
+  }, 60000);
+  cleanup.unref();
+  app.addHook("onClose", async () => clearInterval(cleanup));
 
   const options = { db, origin, providers, cookies };
   app.register(loginRoutes, { ...options, send });
   app.register(sessionRoutes, options);
+  app.register(accountRoutes, options);
+  app.register(passkeyRoutes, options);
+  app.register(desktopRoutes, { ...options, send });
   return app;
 }

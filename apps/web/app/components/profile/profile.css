@@ -1,0 +1,7 @@
+.profile-page section { margin-top: 40px; }
+.profile-page section h2 { font-size: 22px; font-weight: 700; letter-spacing: -.025em; }
+.profile-page section p, .profile-page small { display: block; color: var(--mashiro-muted); margin-top: 5px; font-size: 14px; }
+.profile-page .row { display: flex; align-items: center; gap: 14px; padding: 18px 0; border-bottom: 1px solid #ffffff20; }
+.profile-page .action { background: var(--mashiro-control); border-radius: 30px; padding: 10px 16px; font-size: 14px; font-weight: 600; }
+.profile-page .action:hover { background: var(--mashiro-hover); }
+.profile-page .action:disabled { opacity: .6; }

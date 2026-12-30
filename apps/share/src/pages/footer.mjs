@@ -28,6 +28,8 @@ export function footerContent(commit = "") {
         <p>DMCA · <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
       </div>
       <nav aria-label="О проекте">
+        <a href="/privacy">Политика конфиденциальности</a>
+        <a href="/terms">Пользовательское соглашение</a>
         ${revision}
         <a href="https://www.gnu.org/licenses/agpl-3.0.html">aGPL-3.0</a>
         <a href="${REPO}/issues">Сообщить об ошибке</a>

@@ -1,0 +1,110 @@
+.sign-in {
+  --line: #ffffff20;
+  color: var(--mashiro-text);
+  background: var(--mashiro-panel);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  margin: auto;
+  width: min(94vw, 880px);
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  box-shadow: 0 32px 120px #000a;
+  scrollbar-width: thin;
+}
+.sign-in::backdrop { background: #070609cc; }
+.sign-in-layout { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); min-height: 508px; }
+.sign-in-art {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-right: 1px solid var(--line);
+  background: var(--mashiro-glow) center 56% / 160% 115% no-repeat var(--mashiro-page);
+}
+.sign-in-logo { position: absolute; z-index: 1; left: 30px; top: 28px; }
+.sign-in-shot {
+  position: absolute;
+  top: 24%;
+  left: 9%;
+  width: 178%;
+  border: 5px solid #ffffff20;
+  border-radius: 15px;
+  overflow: hidden;
+  transform: rotate(-9deg);
+  transform-origin: 12% 25%;
+  box-shadow: 0 26px 56px #0805079c;
+}
+.sign-in-shot img { width: 100%; max-width: none; display: block; }
+.sign-in-form { position: relative; padding: 46px 40px 32px; min-width: 0; }
+.sign-in-close {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--mashiro-muted);
+}
+.sign-in-close:hover, .sign-in-cancel:hover { background: var(--mashiro-hover); color: white; }
+.sign-in-form h2 { font-size: clamp(29px, 5vw, 38px); line-height: 1.12; font-weight: 750; letter-spacing: -.04em; }
+.sign-in-description { margin-top: 12px; color: var(--mashiro-muted); line-height: 1.5; text-wrap: pretty; }
+.sign-in-error { margin-top: 14px; padding: 12px; background: #ffa8cf15; border: 1px solid #ffa8cf44; border-radius: 12px; font-size: 14px; }
+.sign-in-primary, .sign-in-option, .sign-in-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-weight: 650;
+}
+.sign-in-primary {
+  width: 100%;
+  margin-top: 24px;
+  min-height: 54px;
+  justify-content: flex-start;
+  background: white;
+  color: var(--mashiro-page);
+  border: 0;
+  border-radius: 999px;
+  padding-inline: 18px;
+}
+.sign-in-primary:hover { background: var(--mashiro-accent); }
+.sign-in-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0 13px; font-size: 12px; color: var(--mashiro-muted); }
+.sign-in-divider::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.sign-in-providers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sign-in-option { font-size: 14px; }
+.sign-in-option:not(:disabled):hover { background: var(--mashiro-control); border-color: var(--mashiro-hover); }
+.sign-in-option:disabled { cursor: default; opacity: .48; }
+.sign-in-passkey { grid-column: 1 / -1; }
+.sign-in-legal, .sign-in-note { margin-top: 20px; font-size: 12px; color: var(--mashiro-muted); line-height: 1.55; }
+.sign-in-legal a { color: var(--mashiro-text); text-decoration: underline; text-underline-offset: 3px; }
+.sign-in-legal a:hover { color: var(--mashiro-accent); }
+.sign-in-code {
+  margin-top: 24px;
+  padding: 19px 8px;
+  background: var(--mashiro-page);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  text-align: center;
+}
+.sign-in-code code { font-size: clamp(24px, 7vw, 40px); font-weight: 650; letter-spacing: .16em; color: var(--mashiro-accent); }
+.sign-in-cancel { margin-top: 22px; background: var(--mashiro-control); }
+@media (max-width: 680px) {
+  .sign-in { width: min(94vw, 450px); border-radius: 20px; }
+  .sign-in-layout { display: block; min-height: 0; }
+  .sign-in-art { display: none; }
+  .sign-in-form { padding: 45px 22px 24px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sign-in[open] { animation: sign-in-open .28s cubic-bezier(.16, 1, .3, 1) both; }
+  @keyframes sign-in-open {
+    from { opacity: 0; transform: translateY(8px) scale(.99); }
+    to { opacity: 1; transform: none; }
+  }
+}

@@ -2,6 +2,7 @@
   "name": "@mashiro/web",
   "dependencies": {
     "nuxt": "^4.7.1",
+    "@simplewebauthn/browser": "^13.2.2",
     "vue": "^3.5.48",
     "vue-router": "^5.0.0",
     "@nuxt/icon": "^2.6.5",

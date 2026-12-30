@@ -1,22 +1,33 @@
 import { attemptLifetime, saveAttempt, takeAttempt } from "../db/attempts.mjs";
-import { createSession, sessionLifetime } from "../db/sessions.mjs";
+import { findUser, linkProfile, loginProfile, sessionLifetime, transaction } from "../db/sessions.mjs";
 import { authorizationUrl, fetchProfile } from "../oauth/client.mjs";
-import { randomToken } from "../tokens.mjs";
+import { hash, randomToken } from "../tokens.mjs";
 
 export async function loginRoutes(app, { db, origin, providers, cookies, send }) {
-  app.get("/auth/:provider/login", async (req, reply) => {
+  app.get("/auth/:provider/login", { exposeHeadRoute: false }, (req, reply) => start(req, reply));
+  app.post("/auth/:provider/link", async (req, reply) => {
+    if (!await findUser(db, req.cookies.session)) return reply.code(401).send();
+    return start(req, reply, hash(req.cookies.session));
+  });
+
+  async function start(req, reply, linkSession) {
     const { provider } = req.params;
     const client = providers.get(provider);
     if (!client) return reply.code(503).send({ error: "Provider unavailable" });
 
     const state = randomToken();
     const verifier = randomToken();
-    await saveAttempt(db, provider, state, verifier);
+    await saveAttempt(db, provider, state, verifier, linkSession);
     reply.setCookie("oauth_state", state, { ...cookies, maxAge: attemptLifetime });
-    return reply.redirect(authorizationUrl(client, state, verifier));
-  });
+    const url = new URL(authorizationUrl(client, state, verifier));
+    if (linkSession) {
+      url.searchParams.set(provider === "yandex" ? "force_confirm" : "prompt", provider === "yandex" ? "yes" : "consent");
+      return { url: url.href };
+    }
+    return reply.redirect(url.href);
+  }
 
-  app.get("/auth/:provider/callback", async (req, reply) => {
+  app.get("/auth/:provider/callback", { exposeHeadRoute: false }, async (req, reply) => {
     const { provider } = req.params;
     const client = providers.get(provider);
     const { code, state } = req.query;
@@ -25,17 +36,24 @@ export async function loginRoutes(app, { db, origin, providers, cookies, send })
 
     const attempt = await takeAttempt(db, provider, state);
     reply.clearCookie("oauth_state", cookies);
-    if (!attempt || typeof code !== "string" || !code) return failed();
+    if (!attempt) return failed();
+    const failure = attempt.link_session ? () => reply.redirect(origin + "/profile?link=failed") : failed;
+    if (attempt.link_session && (!req.cookies.session || hash(req.cookies.session) !== attempt.link_session)) return failed();
+    if (typeof code !== "string" || !code) return failure();
 
     let profile;
     try {
       profile = await fetchProfile(client, code, attempt.verifier, send);
     } catch {
-      return failed();
+      return failure();
     }
-    if (!profile) return failed();
+    if (!profile) return failure();
 
-    const session = await createSession(db, profile, req.cookies.session);
+    if (attempt.link_session) {
+      const linked = await linkProfile(db, profile, attempt.link_session);
+      return reply.redirect(origin + "/profile?link=" + (linked ? "ok" : "taken"));
+    }
+    const session = await transaction(db, client => loginProfile(client, profile, req));
     reply.setCookie("session", session, { ...cookies, maxAge: sessionLifetime });
     return reply.redirect(origin + "/");
   });
