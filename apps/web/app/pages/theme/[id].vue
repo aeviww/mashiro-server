@@ -19,10 +19,10 @@ async function share() {
 </script>
 
 <template>
-  <main class="container-site py-8">
+  <main class="theme-page-wide container-site py-8">
     <NuxtLink class="mb-6 inline-flex items-center gap-1 text-muted hover:text-accent" to="/theme"><Icon name="tabler:arrow-left"/> Все темы</NuxtLink>
     <h1 class="mb-6 text-4xl font-bold tracking-tight wrap-anywhere sm:text-5xl">{{ theme.name }}</h1>
-    <ThemeGallery :palette="theme.palette"/>
+    <ThemeGallery :palette="theme.palette" class="mx-auto max-w-[1280px]"/>
     <div class="mt-8 grid items-start gap-8 border-t border-white/10 pt-8 md:grid-cols-2 md:gap-16">
       <section class="min-w-0 wrap-anywhere">
         <h2 class="text-xl font-bold">О теме</h2>

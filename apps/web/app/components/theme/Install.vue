@@ -2,6 +2,7 @@
 defineOptions({ inheritAttrs: false })
 const props = defineProps({ id: String })
 const help = ref()
+const dialogId = useId()
 async function install() {
   if (typeof props.id !== 'string' || !/^[a-z0-9-]{1,40}$/.test(props.id)) return
   try {
@@ -17,10 +18,28 @@ async function install() {
 
 <template>
   <button v-bind="$attrs" class="install rounded-full bg-control px-4 py-2 text-sm font-bold text-accent hover:bg-accent hover:text-page" @click="install">Установить</button>
-  <dialog ref="help" class="m-auto w-96 max-w-[90vw] rounded-2xl bg-panel p-6 text-white backdrop:bg-black/70">
-    <h2 class="text-xl font-bold">Установка темы</h2>
-    <p class="my-4 text-muted">Подтвердите установку в mashiro. Если приложение не открылось, запустите новую версию и повторите попытку.</p>
-    <a class="text-accent" href="https://github.com/aeviww/yandex-music-client/releases/latest">Скачать mashiro ↗</a>
-    <button class="float-right" @click="help.close()">Закрыть</button>
+  <dialog ref="help" :aria-labelledby="`${dialogId}-title`" :aria-describedby="`${dialogId}-description`"
+    class="m-auto w-md max-w-[calc(100%-2rem)] overflow-auto rounded-2xl bg-panel p-0 text-white shadow-2xl shadow-black/60 backdrop:bg-black/75"
+    @click.self="help.close()">
+    <form method="dialog" class="p-5 sm:p-7">
+      <div class="flex items-start justify-between gap-4">
+        <span class="grid size-12 place-items-center rounded-xl bg-accent/10 text-accent">
+          <Icon name="tabler:palette" size="24" aria-hidden="true"/>
+        </span>
+        <button type="submit" aria-label="Закрыть" autofocus
+          class="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-control hover:text-white">
+          <Icon name="tabler:x" size="21" aria-hidden="true"/>
+        </button>
+      </div>
+      <h2 :id="`${dialogId}-title`" class="mt-4 text-2xl font-bold tracking-tight">Установка темы</h2>
+      <div :id="`${dialogId}-description`" class="mt-2 space-y-3 leading-relaxed">
+        <p>Подтвердите установку в mashiro.</p>
+        <p class="text-sm text-muted">Если приложение не открылось, запустите новую версию и повторите попытку.</p>
+      </div>
+      <a class="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-accent px-5 py-2 text-sm font-bold text-page hover:bg-white sm:w-auto"
+        href="https://github.com/aeviww/yandex-music-client/releases/latest">
+        Скачать mashiro <Icon name="tabler:arrow-up-right" size="18" aria-hidden="true"/>
+      </a>
+    </form>
   </dialog>
 </template>

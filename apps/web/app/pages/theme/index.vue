@@ -16,7 +16,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="theme-catalog container-site py-8 sm:py-12">
+  <main class="theme-page-wide container-site py-8 sm:py-12">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-bold tracking-tight sm:text-5xl">Каталог тем</h1>
       <div class="flex items-center gap-4 sm:gap-6">
@@ -44,9 +44,3 @@ onMounted(() => {
     </section>
   </main>
 </template>
-
-<style>
-#__nuxt:has(> .theme-catalog) > .container-site {
-  max-width: 1690px;
-}
-</style>

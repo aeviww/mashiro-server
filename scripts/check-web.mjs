@@ -68,6 +68,8 @@ try {
   }
   await call("/theme/unknown-test-item", 404);
   const post = { method: "POST", headers: { origin } };
+  const draft = { name: "Fixture", description: "Test", volumeDisplay: "both", palette: theme.palette };
+  await call("/auth/themes/publish", 401, { ...post, body: draft });
   await call("/auth/desktop/start", 403, { method: "POST" });
   const startLogin = await call("/auth/desktop/start", 200, post);
   const cookie = readCookie(startLogin, "desktop");
@@ -83,11 +85,11 @@ try {
   const profile = await call("/auth/session", 200, { headers });
   assert.equal(profile.headers.get("cache-control"), "no-store");
   assert.ok((await profile.json()).user);
-  const publish = { method: "POST", headers, body: { name: "Fixture", description: "Test", volumeDisplay: "both", palette: theme.palette } };
+  const publish = { method: "POST", headers, body: draft };
   const { id } = await (await call("/auth/themes/publish", 201, publish)).json();
   assert.ok((await (await call("/api/v1/themes", 200)).json()).some(t => t.id === id));
   await call("/auth/logout", 204, { method: "POST", headers });
-  await call("/auth/themes/publish", 401, publish);
+  await call("/auth/themes/publish", 401, { ...publish, body: { ...draft, name: "Revoked session" } });
 } finally {
   for (const child of processes.reverse()) child.kill();
   await auth?.close();

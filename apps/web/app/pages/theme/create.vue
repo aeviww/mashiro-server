@@ -8,7 +8,6 @@ const draft = reactive({
 const bio = ref('')
 const notice = ref('')
 const pending = ref(false)
-const login = ref(false)
 const file = ref()
 const code = ref('')
 const editing = ref(false)
@@ -26,7 +25,13 @@ function applyCode(text) {
     invalid.value = error instanceof SyntaxError ? 'Проверьте синтаксис JSON.' : error.message
   }
 }
-const { data: session } = useSession()
+const { data: session, status: sessionStatus, refresh: refreshSession } = useSession()
+const canPublish = computed(() => sessionStatus.value === 'success' && Boolean(session.value?.user))
+function checkSessionOnFocus() {
+  if (!canPublish.value && sessionStatus.value !== 'pending') void refreshSession()
+}
+onMounted(() => window.addEventListener('focus', checkSessionOnFocus))
+onUnmounted(() => window.removeEventListener('focus', checkSessionOnFocus))
 async function load() {
   const selected = file.value.files[0]
   if (!selected) return
@@ -41,9 +46,8 @@ async function load() {
   } finally { file.value.value = '' }
 }
 async function publish() {
-  if (pending.value || invalid.value) return
+  if (!canPublish.value || pending.value || invalid.value) return
   pending.value = true
-  login.value = false
   notice.value = ''
   try {
     const { id } = await $fetch('/auth/themes/publish', {
@@ -53,12 +57,12 @@ async function publish() {
     await refreshNuxtData('theme-list')
     await navigateTo('/theme/' + id)
   } catch (error) {
-    login.value = error.statusCode === 401
     notice.value = ({
-      401: 'Войдите в соседней вкладке, затем вернитесь к публикации.',
+      401: 'Сессия истекла. Войдите снова, чтобы опубликовать тему.',
       400: 'Проверьте название и описание.',
       429: 'Можно опубликовать до 20 тем.',
     })[error.statusCode] || 'Не удалось опубликовать тему. Попробуйте ещё раз.'
+    if (error.statusCode === 401) await refreshSession()
   } finally { pending.value = false }
 }
 </script>
@@ -66,7 +70,7 @@ async function publish() {
 <template>
   <main class="container-site py-8">
     <nav class="flex justify-between gap-2 text-muted">
-      <NuxtLink class="hover:text-accent" to="/theme">← Все темы</NuxtLink>
+      <NuxtLink class="inline-flex items-center gap-1 hover:text-accent" to="/theme"><Icon name="tabler:arrow-left" aria-hidden="true"/> Все темы</NuxtLink>
       <NuxtLink class="hover:text-accent" to="/theme/docs" target="_blank">Документация</NuxtLink>
     </nav>
     <h1 class="my-6 text-4xl font-bold tracking-tight">Создать тему</h1>
@@ -118,10 +122,24 @@ async function publish() {
         <label class="block">Об авторе <span class="text-sm text-muted">· по желанию</span>
           <textarea v-model="bio" name="bio" maxlength="180" rows="2" placeholder="Что рассказать о себе на странице темы?"/>
         </label>
-        <p v-if="session?.user" class="text-sm text-muted">Автор публикации — {{ session.user.name }}</p>
         <p v-if="notice" role="status" class="text-sm">{{ notice }}</p>
-        <a v-if="login" class="block text-accent" href="/?login=theme" target="_blank" rel="noopener">Войти в mashiro ↗</a>
-        <button class="w-full rounded-full bg-white disabled:opacity-60 py-3 font-bold text-page hover:bg-accent" :disabled="pending || !!invalid || !draft.name.trim() || !draft.description.trim()">{{ pending ? 'Публикуем…' : 'Опубликовать' }}</button>
+        <template v-if="canPublish">
+          <p class="text-sm text-muted">Автор публикации — {{ session.user.name }}</p>
+          <button type="submit" class="w-full rounded-full bg-white py-3 font-bold text-page enabled:hover:bg-accent disabled:opacity-60"
+            :disabled="pending || !!invalid || !draft.name.trim() || !draft.description.trim()">{{ pending ? 'Публикуем…' : 'Опубликовать' }}</button>
+        </template>
+        <p v-else-if="sessionStatus === 'idle' || sessionStatus === 'pending'" role="status" class="text-sm text-muted">Проверяем вход…</p>
+        <div v-else-if="sessionStatus === 'error'" class="space-y-2 text-sm">
+          <p class="text-muted">Не удалось проверить вход.</p>
+          <button type="button" class="font-bold text-accent hover:underline" @click="refreshSession()">Повторить</button>
+        </div>
+        <div v-else class="space-y-2 text-sm">
+          <p class="text-muted">Чтобы опубликовать тему, войдите в mashiro.</p>
+          <a class="inline-flex min-h-11 items-center gap-2 rounded-full bg-control px-4 font-bold text-accent hover:bg-hover"
+            href="/?login=theme" target="_blank" rel="noopener">
+            Войти в mashiro <Icon name="tabler:arrow-up-right" size="18" aria-hidden="true"/>
+          </a>
+        </div>
       </form>
     </div>
   </main>

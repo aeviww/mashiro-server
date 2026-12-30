@@ -37,6 +37,10 @@
   @apply mx-auto w-9/10 max-w-280;
 }
 
+#__nuxt:has(> .theme-page-wide) > .container-site {
+  max-width: 1690px;
+}
+
 @utility account-action {
   @apply mt-3 flex w-full items-center gap-3 rounded-xl bg-control p-4 enabled:hover:bg-hover;
 }

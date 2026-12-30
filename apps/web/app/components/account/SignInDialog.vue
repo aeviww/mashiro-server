@@ -13,7 +13,7 @@ const props = defineProps({
 
 const dialog = ref()
 const route = useRoute()
-const { message, busy, code, login, reset } = useSignIn({
+const { message, busy, code, desktopLink, desktopAvailable, desktopSignInUrl, login, reset } = useSignIn({
   refresh: () => props.refresh(),
   close: () => dialog.value.close(),
 })
@@ -51,23 +51,38 @@ onMounted(() => {
         </template>
         <p v-else-if="!data" class="sign-in-description" role="status">Проверяем вход…</p>
         <template v-else-if="code">
-          <p class="sign-in-description">Сверь код в приложении mashiro и нажми «Подтвердить».</p>
+          <p class="sign-in-description">Открой mashiro по ссылке, сверь код и подтверди вход.</p>
           <div class="sign-in-code" role="status" aria-label="Код подтверждения">
             <code>{{ code }}</code>
           </div>
           <p class="sign-in-note">Код действует 2 минуты. Не передавай его другим людям.</p>
+          <a class="sign-in-primary" :href="desktopLink">
+            <Icon name="tabler:device-desktop" size="21" aria-hidden="true" />
+            Открыть mashiro
+            <Icon class="ml-auto" name="tabler:arrow-up-right" size="18" aria-hidden="true" />
+          </a>
           <button type="button" class="sign-in-cancel" @click="reset">Отменить</button>
         </template>
         <p v-else-if="busy" class="sign-in-description" role="status">Ждём подтверждения…</p>
         <template v-else>
-          <p class="sign-in-description">Если ты уже вошёл в Яндекс в приложении, подтверди вход там.</p>
-          <button type="button" class="sign-in-primary" @click="login('desktop')">
-            <Icon name="tabler:device-desktop" size="21" />
-            Через приложение
-            <Icon class="ml-auto" name="tabler:arrow-up-right" size="18" />
-          </button>
+          <template v-if="desktopAvailable">
+            <p class="sign-in-description">Если Вы уже вошли в Яндекс в приложении, подтвердите вход там.</p>
+            <button type="button" class="sign-in-primary" @click="login('desktop')">
+              <Icon name="tabler:device-desktop" size="21" />
+              Через приложение
+              <Icon class="ml-auto" name="tabler:arrow-up-right" size="18" />
+            </button>
+          </template>
+          <template v-else>
+            <p class="sign-in-description">Клиент подтверждает вход на themashiro.cv. Для входа в локальную версию выбери один из способов ниже.</p>
+            <a class="sign-in-primary" :href="desktopSignInUrl" target="_blank" rel="noopener">
+              <Icon name="tabler:device-desktop" size="21" />
+              Через приложение на themashiro.cv
+              <Icon class="ml-auto shrink-0" name="tabler:arrow-up-right" size="18" />
+            </a>
+          </template>
 
-          <p class="sign-in-divider">Другие способы входа</p>
+          <p class="sign-in-divider">{{ desktopAvailable ? 'Другие способы входа' : 'Вход в локальную версию' }}</p>
           <div class="sign-in-providers">
             <template v-for="choice in choices" :key="choice.id">
               <a v-if="data.providers.includes(choice.id)" class="sign-in-option" :href="'/auth/' + choice.id + '/login'">
@@ -82,7 +97,7 @@ onMounted(() => {
             </button>
           </div>
           <p class="sign-in-legal">
-            Продолжая, ты принимаешь <a href="/terms">пользовательское соглашение</a>.
+            Продолжая, Вы принимаете <a href="/terms">пользовательское соглашение</a>.
             <a href="/privacy">Политика конфиденциальности</a>
           </p>
         </template>

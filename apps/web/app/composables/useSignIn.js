@@ -1,8 +1,18 @@
+const desktopOrigin = 'https://themashiro.cv'
+const localDesktopOrigin = 'http://127.0.0.1:3000'
+const desktopSignInUrl = `${desktopOrigin}/?login=theme`
+
 export function useSignIn({ refresh, close }) {
   const message = ref('')
   const busy = ref(false)
   const code = ref('')
+  const desktopLink = ref('')
+  const desktopAvailable = ref(false)
   let controller
+
+  onMounted(() => {
+    desktopAvailable.value = [desktopOrigin, localDesktopOrigin].includes(location.origin)
+  })
 
   function reset() {
     controller?.abort()
@@ -16,36 +26,34 @@ export function useSignIn({ refresh, close }) {
       return false
     }
     code.value = ticket.slice(0, 6)
+    const site = location.origin === localDesktopOrigin ? 'local' : 'site'
+    desktopLink.value = `mashiro://login/${site}/${ticket}`
+    const timeout = AbortSignal.timeout(120000)
+    const pollSignal = AbortSignal.any([signal, timeout])
     try {
-      const response = await fetch('http://127.0.0.1:39761/login', {
-        method: 'POST', body: ticket, credentials: 'omit', redirect: 'error',
-        signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]),
-      })
-      if (response.status === 401) {
-        message.value = 'Сначала войди в Яндекс в приложении mashiro.'
-        return false
+      while (!pollSignal.aborted) {
+        const result = await $fetch('/auth/desktop/finish', {
+          method: 'POST', body: { ticket }, signal: pollSignal, retry: 0,
+        })
+        if (result?.pending === false) return true
+        if (result?.pending !== true) throw new Error('Invalid desktop login response')
+        await new Promise(resolve => setTimeout(resolve, 1000))
       }
-      if (response.status === 403 || response.status === 409) {
-        message.value = response.status === 409
-          ? 'В приложении уже открыт запрос на вход.'
-          : 'Вход отменён. Если запрос завершился с ошибкой, проверь аккаунт в приложении.'
-        return false
-      }
-      if (response.status !== 204) throw new Error()
-      const result = await $fetch('/auth/desktop/finish', { method: 'POST', body: { ticket }, signal })
-      if (result?.pending !== false) {
-        message.value = 'Сервер не подтвердил вход. Повторите попытку.'
-        return false
-      }
-      return true
+      pollSignal.throwIfAborted()
+    } catch (error) {
+      if (signal.aborted) return false
+      if (!timeout.aborted && error.statusCode !== 410) throw error
+      message.value = 'Запрос на вход завершён. Открой mashiro и повтори вход.'
+      return false
     } finally {
       code.value = ''
+      desktopLink.value = ''
       await $fetch('/auth/desktop', { method: 'DELETE', retry: 0 }).catch(() => {})
     }
   }
 
   async function login(method) {
-    if (busy.value) return
+    if (busy.value || (method === 'desktop' && !desktopAvailable.value)) return
     busy.value = true
     message.value = ''
     controller = new AbortController()
@@ -61,7 +69,7 @@ export function useSignIn({ refresh, close }) {
     } catch {
       if (!controller.signal.aborted) {
         message.value = method === 'desktop'
-          ? 'Открой нативный mashiro на этом компьютере, разреши сайту подключаться к локальной сети и повтори вход.'
+          ? 'Сайт не смог завершить вход. Повтори попытку или выбери другой способ.'
           : 'Не удалось войти с ключом доступа. Проверь ключ или выбери другой способ.'
       }
     } finally {
@@ -70,5 +78,5 @@ export function useSignIn({ refresh, close }) {
   }
 
   onBeforeUnmount(reset)
-  return { message, busy, code, login, reset }
+  return { message, busy, code, desktopLink, desktopAvailable, desktopSignInUrl, login, reset }
 }
