@@ -28,6 +28,9 @@ export function footerContent(commit = "") {
         <p>DMCA · <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
       </div>
       <nav aria-label="О проекте">
+        <a href="/theme">Темы</a>
+        <a href="/updates">Обновления</a>
+        <a href="/status">Статус сервисов</a>
         <a href="/privacy">Политика конфиденциальности</a>
         <a href="/terms">Пользовательское соглашение</a>
         ${revision}
