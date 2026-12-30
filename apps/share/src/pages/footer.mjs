@@ -29,7 +29,7 @@ export function footerContent(commit = "") {
       </div>
       <nav aria-label="О проекте">
         ${revision}
-        <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a>
+        <a href="https://www.gnu.org/licenses/agpl-3.0.html">aGPL-3.0</a>
         <a href="${REPO}/issues">Сообщить об ошибке</a>
       </nav>
     </div>`;
