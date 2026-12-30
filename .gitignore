@@ -9,3 +9,4 @@ node_modules/
 /apps/share/data/
 /apps/auth/*.sqlite*
 /apps/auth/.postgres/
+.mashiro-monitor/

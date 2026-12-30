@@ -50,6 +50,7 @@ export default defineNuxtConfig({
   telemetry: false,
   app: { head: { htmlAttrs: { lang: "ru" }, link: [{ rel: "icon", href: "/icon.png" }] } },
   runtimeConfig: {
+    apiPort: Number(apiPort), authPort: Number(authPort),
     public: { commit: "", apiBase: process.env.NUXT_PUBLIC_API_BASE || settings.NUXT_PUBLIC_API_BASE || "" },
   },
 });
