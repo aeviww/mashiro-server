@@ -15,8 +15,20 @@ export default defineNuxtConfig({
   modules: ["@nuxt/icon"],
   css: ["@fontsource-variable/manrope", "~/assets/main.css"],
   vite: { plugins: [tailwindcss()] },
-  icon: { serverBundle: { collections: ["tabler", "fa6-brands"] } },
+  icon: {
+    serverBundle: { collections: ["tabler", "fa6-brands"] },
+    // Icons used in the code ship with it instead of being requested one by one.
+    clientBundle: {
+      scan: { globInclude: ["app/**/*.{vue,js}"] },
+      icons: ["tabler:user-circle", "tabler:palette", "tabler:music-share", "tabler:puzzle"],
+      sizeLimitKb: 128,
+    },
+  },
+  // Ready .br and .gz files instead of sending scripts and styles as they are.
+  nitro: { compressPublicAssets: true },
   routeRules: {
+    "/themes/**": { headers: { "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800" } },
+    "/icon-128.png": { headers: { "Cache-Control": "public, max-age=604800" } },
     "/**": {
       headers: {
         "X-Content-Type-Options": "nosniff",
@@ -30,6 +42,7 @@ export default defineNuxtConfig({
     },
     "/api/health": { proxy: `${core}/api/health` },
     "/api/v1/addons": { proxy: `${core}/api/v1/addons` },
+    "/api/v1/themes/**": { proxy: `${core}/api/v1/themes/**` },
     "/api/v1/themes": { proxy: `${core}/api/v1/themes` },
     "/share": { proxy: `${core}/share` },
     "/share/api/tracks": { proxy: `${core}/api/tracks` },
@@ -38,7 +51,9 @@ export default defineNuxtConfig({
     "/t/**": { proxy: `${core}/t/**` },
     "/api/tracks": { proxy: `${core}/api/tracks` },
     "/api/tracks/**": { proxy: `${core}/api/tracks/**` },
-    "/auth/themes/publish": { proxy: `${core}/auth/themes/publish` },
+    "/auth/themes/**": { proxy: `${core}/auth/themes/**` },
+    "/auth/admin/themes": { proxy: `${core}/auth/admin/themes` },
+    "/auth/admin/themes/**": { proxy: `${core}/auth/admin/themes/**` },
     "/auth/**": {
       proxy: {
         to: `http://127.0.0.1:${authPort}/auth/**`,
