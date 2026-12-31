@@ -13,7 +13,7 @@ const props = defineProps({
 
 const dialog = ref()
 const route = useRoute()
-const { message, busy, code, desktopLink, desktopAvailable, desktopSignInUrl, login, reset } = useSignIn({
+const { message, busy, code, desktopLink, desktopAvailable, desktopSite, desktopSignInUrl, login, reset } = useSignIn({
   refresh: () => props.refresh(),
   close: () => dialog.value.close(),
 })
@@ -25,17 +25,21 @@ function open() {
 defineExpose({ open })
 
 onMounted(() => {
-  if (route.query.login === 'theme' && !props.data?.user) open()
-  // «Войти на сайте» in the app: the next step is always confirming there.
-  if (route.query.login === 'app' && !props.data?.user) {
-    open()
-    login('desktop')
-  }
-  if (route.query.login === 'failed') {
-    message.value = 'Не удалось войти. Попробуй ещё раз.'
-    open()
-    navigateTo('/', { replace: true })
-  }
+  watch(() => route.query.login, mode => {
+    if (mode === 'theme' && !props.data?.user) open()
+    if (mode === 'app' && !props.data?.user) {
+      open()
+      login('desktop')
+    }
+    if (mode === 'failed') {
+      message.value = 'Не удалось войти. Попробуй ещё раз.'
+      open()
+      navigateTo('/', { replace: true })
+    }
+  }, { immediate: true })
+  watch(() => route.query.connect === 'app' && !!props.data && !props.data.user, connect => {
+    if (connect && !dialog.value.open) open()
+  }, { immediate: true })
 })
 </script>
 
@@ -79,18 +83,19 @@ onMounted(() => {
             </button>
           </template>
           <template v-else>
-            <p class="sign-in-description">Клиент подтверждает вход на themashiro.cv. Для входа в локальную версию выбери один из способов ниже.</p>
+            <p class="sign-in-description">Приложение подтверждает вход на {{ desktopSite }}. Открой сайт там или выбери другой способ.</p>
             <a class="sign-in-primary" :href="desktopSignInUrl" target="_blank" rel="noopener">
               <Icon name="tabler:device-desktop" size="21" />
-              Через приложение на themashiro.cv
+              Открыть и войти через приложение
               <Icon class="ml-auto shrink-0" name="tabler:arrow-up-right" size="18" />
             </a>
           </template>
 
-          <p class="sign-in-divider">{{ desktopAvailable ? 'Другие способы входа' : 'Вход в локальную версию' }}</p>
+          <p class="sign-in-divider">{{ desktopAvailable ? 'Другие способы входа' : 'Вход на этом адресе' }}</p>
           <div class="sign-in-providers">
             <template v-for="choice in choices" :key="choice.id">
-              <a v-if="data.providers.includes(choice.id)" class="sign-in-option" :href="'/auth/' + choice.id + '/login'">
+              <a v-if="data.providers.includes(choice.id)" class="sign-in-option"
+                :href="'/auth/' + choice.id + '/login' + (route.query.connect === 'app' ? '?connect=app' : '')">
                 <Icon :name="choice.icon" size="20" /> {{ choice.label }}
               </a>
               <button v-else type="button" class="sign-in-option" :title="choice.label + ' пока недоступен'" disabled>
