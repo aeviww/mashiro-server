@@ -13,7 +13,7 @@
     "layout": {
       "sidebar": { "mode": "hover", "panel": { "inset": 8, "radius": 16 }, "expand": { "effect": "slide", "ms": 240 } },
       "header": { "position": 50, "radius": 18, "login": false, "items": [{ "key": "liked" }, { "key": "settings" }, { "key": "logout" }] },
-      "player": { "panel": { "inset": 10, "radius": 20 }, "volume": { "shape": "wave", "display": "both" }, "like": { "effect": "custom", "ms": 320, "frames": [[0, -6, 80], [2, 1, 100]] } }
+      "player": { "height": 60, "panel": { "inset": 10, "radius": 20 }, "volume": { "shape": "wave", "display": "both" }, "like": { "effect": "custom", "ms": 320, "frames": [[0, -6, 80], [2, 1, 100]] } }
     },
     "corners": {
       "buttons": 12,

@@ -3,14 +3,14 @@ const screens = new Map();
 function source(number) {
   if (!screens.has(number)) {
     const image = new Image();
-    image.src = "/screenshot_" + number + ".png";
+    image.src = "/themes/" + number + ".webp";
     screens.set(number, image.decode().then(() => image));
   }
   return screens.get(number);
 }
 
 function lookup({ background, surface, raised, hover, text }) {
-  const stops = [[0, background], [9, surface], [18, raised], [27, hover], [255, text]];
+  const stops = [[0, background], [12, surface], [22, raised], [33, hover], [255, text]];
   return Array.from({length: 256}, (_, value) => {
     const i = Math.max(1, stops.findIndex(([level]) => level >= value));
     const [low, from] = stops[i - 1];
@@ -24,13 +24,16 @@ function accented(r, g, b) {
   return r > 60 && r > b && b > g && r - g > r * 0.55 && Math.abs((b - g) / (r - g) - 0.43) < 0.14;
 }
 
-export async function draw(canvas, palette, screen = "06", accent) {
+export async function draw(canvas, palette, screen = "wave", accent, size = 78) {
+  screen = screen + "-" + size;
   const frame = canvas.parentElement;
   frame.style.background = "rgb(" + palette.hover + ")";
   canvas.dataset.screen = screen;
   const image = await source(screen);
   if (canvas.dataset.screen !== screen) return;
-  canvas.width = canvas.clientWidth < 200 ? 300 : 1440;
+  // Recolouring costs time per pixel: never draw more of them than the screen can show.
+  const wanted = canvas.clientWidth * Math.min(devicePixelRatio, 2);
+  canvas.width = wanted < 400 ? 300 : Math.min(1440, Math.ceil(wanted / 60) * 60);
   canvas.height = canvas.width * 2 / 3;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);

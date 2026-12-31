@@ -23,7 +23,8 @@ async function copy() {
 </script>
 
 <template>
-  <main class="container-site py-8 sm:py-12">
+  <main><div class="container-site pb-16">
+    <PageHero title="Темы в mashiro" lead="Как настроить оформление в приложении, добавить свои картинки и передать готовую тему другу."/>
     <NuxtLink to="/theme" class="inline-flex items-center gap-2 text-muted hover:text-accent">
       <Icon name="tabler:arrow-left"/> Каталог тем
     </NuxtLink>
@@ -33,10 +34,8 @@ async function copy() {
         <a v-for="(label,id) in sections" :key="id" :href="'#'+id" class="hover:text-accent">{{ label }}</a>
       </nav>
       <article class="min-w-0 text-muted">
-        <h1 class="text-4xl font-bold tracking-tight text-white sm:text-5xl">Темы в mashiro</h1>
-        <p class="mt-4 text-lg">Как настроить оформление в нативном приложении, добавить свои картинки и передать готовую тему другу.</p>
-        <div class="mt-7 flex flex-wrap items-center gap-5 rounded-2xl bg-panel p-5">
-          <ThemeCover :palette="Object.fromEntries(Object.entries(example.palette).map(([key,color]) => [key, rgb(color)]))" class="max-w-32 rounded-xl"/>
+        <div class="frame"><div class="flex flex-wrap items-center gap-5 bg-panel p-5">
+          <ThemeScreen :accent="example.accent" :player-height="example.design.layout.player.height" :palette="Object.fromEntries(Object.entries(example.palette).map(([key,color]) => [key, rgb(color)]))" class="max-w-32 rounded-xl"/>
           <div class="grow">
             <h2 class="text-xl font-bold text-white">{{ example.name }}</h2>
             <p class="text-sm">Пример темы со спектром и мятным акцентом</p>
@@ -44,7 +43,7 @@ async function copy() {
           <a :href="download" download="aurora.theme.json" class="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-page hover:bg-accent">
             <Icon name="tabler:download"/> Скачать JSON
           </a>
-        </div>
+        </div></div>
         <section id="start">
           <h2>Первая тема</h2>
           <ol class="list-decimal space-y-3 pl-5 marker:text-accent">
@@ -67,6 +66,7 @@ async function copy() {
         </section>
         <section id="player">
           <h2>Плеер</h2>
+          <p>Высота панели задаётся в <code>design.layout.player.height</code> целым числом от 60 до 140 пикселей. Для компактного вида выберите 60, для обычного — 78.</p>
           <p>Выберите форму шкалы. Значение <code>design.shape</code> изменится и в <a href="#file">примере JSON</a>. Для движения спектра включите анимации в приложении и запустите трек.</p>
           <div class="my-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <button v-for="(label,key) in shapes" :key="key" class="rounded-xl border border-transparent bg-panel p-4 text-sm hover:bg-control aria-pressed:border-accent aria-pressed:text-accent"
@@ -118,6 +118,7 @@ async function copy() {
           <p>На вкладке «Фон и значки» выберите широкий фон для библиотеки и мини-плеера. Клиент обрезает края по центру. Начните с видимости 35% и измените <code>design.wallpaper_opacity</code> в пределах от 0 до 100.</p>
           <p>Для кнопки и бегунка подойдут квадратные картинки с прозрачностью. Попробуйте GIF 192 × 192 на 100 кадров. При выключенных анимациях отображается первый кадр.</p>
           <p>Поддерживаются PNG, JPEG, статический WebP и GIF до 8 МиБ каждый. Максимальная сторона — 8192 пикселя, площадь — 16 777 216 пикселей. В GIF допускается до 240 кадров. Их суммарная площадь ограничена 16 777 216 пикселями для фона и 32 000 000 для кнопки или бегунка.</p>
+          <p>На вкладке «Фон и значки» выберите эффект и настройте скорость, плотность и видимость. В JSON это <code>design.effects</code>. Поле <code>scene</code> принимает значения none, snow, orbit, petals, rain и fireflies. Флаг <code>animate</code> управляет движением, <code>panels</code> — частицами на панелях, <code>marker</code> — фигурным бегунком. Чтобы вернуть обычную волну, выключите <code>hero</code>.</p>
           <p>При экспорте клиент записывает файлы в <code>images</code> в формате Base64. Поле <code>wallpaper</code> хранит фон, <code>play</code> — картинку кнопки, <code>knob</code> — бегунок прогресса. Используйте <code>logo</code> для логотипа, <code>search</code> для поиска и <code>volume</code> для бегунка громкости. Для пустого поля используйте null.</p>
         </section>
         <section id="file">
@@ -133,10 +134,11 @@ async function copy() {
         <section id="sharing">
           <h2>Публикация и обмен</h2>
           <p>Для передачи темы со скруглениями, картинками и настройками плеера отправьте экспортированный файл. Получатель сможет открыть его кнопкой «Импортировать» в приложении.</p>
-          <p>В <NuxtLink to="/theme/create">конструкторе сайта</NuxtLink> можно опубликовать палитру с акцентом. Проще всего начать в приложении: кнопка «Опубликовать на сайте» у своей темы откроет конструктор с готовыми цветами. Останется войти в аккаунт и нажать «Опубликовать». Картинки, скругления и расположение панелей в каталог не попадают. Ссылку на готовую палитру можно скопировать на её странице.</p>
+          <p>Нажмите «Опубликовать на сайте» в приложении. Браузер заберёт черновик с этого устройства по одноразовой ссылке в течение трёх минут. При необходимости сохраните тему в файл и выберите «Загрузить JSON» в <NuxtLink to="/theme/create">конструкторе</NuxtLink>.</p>
+          <p>Проверьте картинки перед публикацией. После нажатия «Опубликовать» тема уходит на проверку. Когда её одобрят, любой посетитель сможет скачать её вместе с картинками. Решение и комментарий видны в блоке «Мои темы» на странице каталога. Копии чужих и встроенных тем не принимаются: измените цвета или картинки. Для каталога общий размер картинок ограничен 8 МиБ.</p>
         </section>
       </article>
-    </div>
+    </div></div>
   </main>
 </template>
 
