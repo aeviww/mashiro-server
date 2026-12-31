@@ -1,39 +1,30 @@
 <script setup>
 import { methods } from './format.js'
 
-defineProps({ accounts: Array, providers: Array, primaryId: Number, busy: Boolean, lastMethod: Boolean })
+const props = defineProps({ accounts: Array, providers: Array, primaryId: Number, busy: Boolean, lastMethod: Boolean })
 const emit = defineEmits(['link', 'primary', 'unlink'])
-const pending = ref(null)
+const free = computed(() => props.providers.filter(provider => !props.accounts.some(account => account.provider === provider)))
+const icons = { yandex: 'fa6-brands:yandex', discord: 'fa6-brands:discord' }
 </script>
 
 <template>
   <section>
-    <h2>Связанные аккаунты</h2>
-    <p>Имя и аватар берутся из основного аккаунта. Для входа можно использовать любой связанный аккаунт.</p>
-    <article v-for="account in accounts" :key="account.id" class="border-b border-white/15 py-4">
-      <div class="flex flex-wrap items-center gap-3">
+    <h2>Аккаунты</h2>
+    <p class="hint">Войти можно через любой. К профилю привязывается один аккаунт Яндекса и один Discord.</p>
+    <div class="card">
+      <div v-for="account in accounts" :key="account.id" class="row flex-wrap">
         <UserAvatar :user="account" class="size-10" />
-        <div class="min-w-0 flex-1 wrap-anywhere">{{ account.name }}<small>{{ methods[account.provider] }}</small></div>
-        <span v-if="account.id === primaryId" class="text-sm text-accent">Основной</span>
+        <span class="min-w-40 flex-1 wrap-anywhere">{{ account.name }}
+          <small>{{ methods[account.provider] }}{{ account.id === primaryId && accounts.length > 1 ? ', основной' : '' }}</small></span>
+        <button v-if="account.id !== primaryId" class="action" :disabled="busy" @click="emit('primary', account.id)">Сделать основным</button>
+        <button v-if="!lastMethod" class="action" :disabled="busy" @click="emit('unlink', account)">Отвязать</button>
       </div>
-      <div v-if="pending === account.id" class="mt-3">
-        <p>Отвязать {{ account.name }}? Этот аккаунт больше не будет открывать твой профиль.</p>
-        <div class="mt-2 flex flex-wrap gap-2">
-          <button type="button" class="action text-accent" :disabled="busy"
-            @click="emit('unlink', account.id); pending = null">Да, отвязать</button>
-          <button type="button" class="action" :disabled="busy" @click="pending = null">Отмена</button>
-        </div>
+      <div v-for="provider in free" :key="provider" class="row">
+        <span class="grid size-10 shrink-0 place-items-center rounded-full bg-white/7 text-muted"><Icon :name="icons[provider]" size="18" /></span>
+        <span class="flex-1">{{ methods[provider] }}<small>Не привязан</small></span>
+        <button class="action" :disabled="busy" @click="emit('link', provider)">Привязать</button>
       </div>
-      <div v-else class="mt-3 flex flex-wrap gap-2">
-        <button v-if="account.id !== primaryId" type="button" class="action" :disabled="busy"
-          @click="emit('primary', account.id)">Сделать основным</button>
-        <button type="button" class="action" :disabled="busy || lastMethod" @click="pending = account.id">Отвязать</button>
-      </div>
-    </article>
-    <p v-if="lastMethod && accounts.length">Чтобы отвязать последний аккаунт, добавь другой способ входа.</p>
-    <div class="mt-4 flex flex-wrap gap-3">
-      <button v-for="provider in providers" :key="provider" class="action" :disabled="busy"
-        @click="emit('link', provider)">Привязать {{ methods[provider] }}</button>
     </div>
+    <p v-if="lastMethod && accounts.length" class="hint mt-3">Это единственный способ входа. Чтобы отвязать его, сначала добавь другой.</p>
   </section>
 </template>

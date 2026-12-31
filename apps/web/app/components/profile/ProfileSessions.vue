@@ -7,19 +7,18 @@ const emit = defineEmits(['revoke'])
 
 <template>
   <section>
-    <h2>Активные сессии сайта</h2>
-    <div v-for="session in sessions" :key="session.id" class="row">
-      <Icon :name="/Android|iPhone|iPad/.test(session.device) ? 'tabler:device-mobile' : 'tabler:device-desktop'" size="24" />
-      <div class="min-w-0 flex-1">
-        {{ session.device }}
-        <small>{{ methods[session.method] || 'Вход' }} · {{ date(session.createdAt) }}</small>
-        <small>До {{ date(session.expiresAt) }}</small>
-      </div>
-      <span v-if="session.current" class="text-sm text-accent">Текущая</span>
-      <button v-else class="action" :disabled="busy" @click="emit('revoke', session.id)">Завершить</button>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2>Где выполнен вход</h2>
+      <button v-if="sessions.length > 1" class="action" :disabled="busy" @click="emit('revoke', 'others')">Завершить остальные</button>
     </div>
-    <button v-if="sessions.length > 1" class="action mt-4" :disabled="busy" @click="emit('revoke', 'others')">
-      Завершить остальные сессии
-    </button>
+    <TransitionGroup tag="div" name="list" class="card relative">
+      <div v-for="session in sessions" :key="session.id" class="row w-full">
+        <Icon :name="/Android|iPhone|iPad/.test(session.device) ? 'tabler:device-mobile' : 'tabler:device-desktop'" size="22" class="glyph" />
+        <span class="min-w-0 flex-1">{{ session.device }}
+          <small>{{ methods[session.method] || 'Вход' }}, {{ date(session.createdAt) }}. Действует до {{ date(session.expiresAt) }}.</small></span>
+        <span v-if="session.current" class="text-sm text-accent">Это устройство</span>
+        <button v-else class="action" :disabled="busy" @click="emit('revoke', session.id)">Завершить</button>
+      </div>
+    </TransitionGroup>
   </section>
 </template>
