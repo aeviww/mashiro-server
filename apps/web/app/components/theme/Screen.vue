@@ -1,6 +1,6 @@
 <script setup>
 import { draw } from '~/lib/theme/preview'
-const props = defineProps({ palette: Object, screen: String })
+const props = defineProps({ palette: Object, accent: Array, screen: String })
 const canvas = ref()
 const failed = ref(false)
 let frame
@@ -9,7 +9,7 @@ function render() {
   frame = requestAnimationFrame(async () => {
     if (!canvas.value) return
     failed.value = false
-    try { await draw(canvas.value, props.palette, props.screen) }
+    try { await draw(canvas.value, props.palette, props.screen, props.accent) }
     catch { failed.value = true }
   })
 }

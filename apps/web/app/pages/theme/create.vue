@@ -1,8 +1,8 @@
 <script setup>
-import { volumeModes, labels, hex, rgb, downloadTheme, parseTheme, themeText } from '~/lib/theme/file'
+import { defaultAccent, themeFromHash, volumeModes, labels, hex, rgb, downloadTheme, parseTheme, themeText } from '~/lib/theme/file'
 useHead({ title: 'Создать тему · mashiro' })
 const draft = reactive({
-  name: '', description: '', volumeDisplay: 'both',
+  name: '', description: '', volumeDisplay: 'both', accent: defaultAccent,
   palette: { background: [25,14,22], surface: [40,22,33], raised: [64,34,52], hover: [87,48,71], text: [255,230,242] },
 })
 const bio = ref('')
@@ -32,6 +32,18 @@ function checkSessionOnFocus() {
 }
 onMounted(() => window.addEventListener('focus', checkSessionOnFocus))
 onUnmounted(() => window.removeEventListener('focus', checkSessionOnFocus))
+onMounted(() => {
+  if (!location.hash.startsWith('#theme=')) return
+  try {
+    const theme = themeFromHash(location.hash)
+    if (!theme) throw new Error('Unreadable link')
+    Object.assign(draft, theme)
+    notice.value = 'Цвета перенесены из mashiro. Проверьте название и описание, затем опубликуйте тему.'
+  } catch {
+    notice.value = 'Не удалось прочитать тему из ссылки. Сохраните её в файл в приложении и загрузите сюда.'
+  }
+  history.replaceState(history.state, '', location.pathname)
+})
 async function load() {
   const selected = file.value.files[0]
   if (!selected) return
@@ -75,7 +87,7 @@ async function publish() {
     </nav>
     <h1 class="my-6 text-4xl font-bold tracking-tight">Создать тему</h1>
     <div class="grid items-start gap-8 lg:grid-cols-[1.55fr_1fr]">
-      <ThemeGallery :palette="draft.palette" :initial="1"/>
+      <ThemeGallery :palette="draft.palette" :accent="draft.accent" :initial="1"/>
       <form class="space-y-5" @submit.prevent="publish">
         <div class="flex flex-wrap gap-3">
           <input ref="file" type="file" accept=".json,application/json" hidden @change="load">
@@ -84,7 +96,7 @@ async function publish() {
         </div>
         <p class="text-sm text-muted">Скачайте файл, измените цвета в HEX или RGB и загрузите его сюда.</p>
         <button type="button" class="text-sm font-bold text-accent" @click="toggleEditor">
-          {{ editing ? (invalid ? 'Отменить правки JSON' : 'Вернуться в конструктор') : 'Редактировать JSON' }}
+          {{ editing ? (invalid ? 'Отменить правки JSON' : 'Вернуться к палитре') : 'Редактировать JSON' }}
         </button>
         <div v-if="editing">
           <textarea :value="code" aria-label="JSON темы" spellcheck="false" maxlength="16384" class="font-mono text-sm" rows="14"
@@ -92,10 +104,14 @@ async function publish() {
           <p v-if="invalid" role="alert" class="mt-2 text-sm text-accent">{{ invalid }}</p>
         </div>
         <div v-show="!editing" class="space-y-5">
-        <div class="grid grid-cols-3 gap-3 sm:grid-cols-5">
+        <div class="grid grid-cols-3 gap-3">
           <label v-for="(label,key) in labels" :key="key" class="text-sm">
             <input type="color" class="block h-12 w-full cursor-pointer" :value="hex(draft.palette[key])" @input="draft.palette[key]=rgb($event.target.value)">
             {{ label }}
+          </label>
+          <label class="text-sm">
+            <input type="color" class="block h-12 w-full cursor-pointer" :value="hex(draft.accent)" @input="draft.accent=rgb($event.target.value)">
+            Акцент
           </label>
         </div>
         <fieldset>
@@ -109,8 +125,8 @@ async function publish() {
             :style="{ background: hex(draft.palette.surface), color: hex(draft.palette.text) }">
             <Icon name="tabler:volume" size="20"/>
             <span v-if="draft.volumeDisplay!=='percent'" class="h-1 w-32 rounded-full" :style="{background: hex(draft.palette.hover)}">
-              <span class="relative block h-full w-[65%] rounded-full bg-accent">
-                <span class="absolute right-0 top-1/2 size-3 -translate-y-1/2 rounded-full bg-accent"/>
+              <span class="relative block h-full w-[65%] rounded-full" :style="{background: hex(draft.accent)}">
+                <span class="absolute right-0 top-1/2 size-3 -translate-y-1/2 rounded-full" :style="{background: hex(draft.accent)}"/>
               </span>
             </span>
             <span v-if="draft.volumeDisplay!=='slider'" class="font-bold">65%</span>

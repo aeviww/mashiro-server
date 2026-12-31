@@ -5,6 +5,7 @@ const theme = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/).max(40),
   name: z.string().trim().min(1).max(24),
   description: z.string().trim().min(1).max(120),
+  accent: rgb.optional(),
   volumeDisplay: z.enum(["slider", "percent", "both"]).optional(),
   palette: z.strictObject({
     background: rgb, surface: rgb, raised: rgb, hover: rgb, text: rgb,

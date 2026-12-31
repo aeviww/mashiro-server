@@ -26,6 +26,11 @@ defineExpose({ open })
 
 onMounted(() => {
   if (route.query.login === 'theme' && !props.data?.user) open()
+  // «Войти на сайте» in the app: the next step is always confirming there.
+  if (route.query.login === 'app' && !props.data?.user) {
+    open()
+    login('desktop')
+  }
   if (route.query.login === 'failed') {
     message.value = 'Не удалось войти. Попробуй ещё раз.'
     open()
@@ -66,7 +71,7 @@ onMounted(() => {
         <p v-else-if="busy" class="sign-in-description" role="status">Ждём подтверждения…</p>
         <template v-else>
           <template v-if="desktopAvailable">
-            <p class="sign-in-description">Если Вы уже вошли в Яндекс в приложении, подтвердите вход там.</p>
+            <p class="sign-in-description">Если ты уже вошёл в Яндекс в приложении, подтверди вход там.</p>
             <button type="button" class="sign-in-primary" @click="login('desktop')">
               <Icon name="tabler:device-desktop" size="21" />
               Через приложение

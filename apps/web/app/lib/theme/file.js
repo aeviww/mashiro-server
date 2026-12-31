@@ -6,6 +6,9 @@ export const labels = {
   background: 'Фон', surface: 'Панели', raised: 'Карточки', hover: 'Наведение', text: 'Текст',
 }
 
+// Matches the default accent of the app.
+export const defaultAccent = [245, 138, 174]
+
 export function hex(rgb) {
   return '#' + rgb.map(value => value.toString(16).padStart(2, '0')).join('').toUpperCase()
 }
@@ -29,6 +32,7 @@ export function parseTheme(text) {
     throw new Error('Проверьте режим громкости.')
   }
   const result = { palette: {}, volumeDisplay }
+  if (data.accent != null) result.accent = rgb(data.accent)
   for (const key of Object.keys(labels)) {
     if (!Object.hasOwn(palette, key)) throw new Error('В палитре нет цвета ' + key)
     result.palette[key] = rgb(palette[key])
@@ -41,12 +45,21 @@ export function parseTheme(text) {
   return result
 }
 
-export function themeText({ name, description, palette, volumeDisplay }) {
+// The app opens the editor as /theme/create#theme=<base64url JSON>.
+// A fragment stays in the browser, so an unpublished theme never reaches the server.
+export function themeFromHash(hash) {
+  const encoded = hash.match(/^#theme=([\w-]{1,4096})$/)?.[1]
+  if (!encoded) return null
+  const binary = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'))
+  return parseTheme(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, c => c.charCodeAt(0))))
+}
+
+export function themeText({ name, description, accent, palette, volumeDisplay }) {
   const colors = Object.fromEntries(Object.keys(labels).map(key => [key, hex(palette[key])]))
   const design = volumeDisplay
     ? { layout: { player: { volume: { display: volumeDisplay, percent: volumeDisplay === 'percent' } } } }
     : undefined
-  return JSON.stringify({ name, description, palette: colors, design }, null, 2)
+  return JSON.stringify({ name, description, accent, palette: colors, design }, null, 2)
 }
 
 export function downloadTheme(theme) {

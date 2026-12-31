@@ -49,7 +49,7 @@ test("publishing is authenticated, idempotent and survives a restart", async t =
   });
   const url = "/api/v1/themes";
   const [first] = (await app.inject(url)).json();
-  const payload = { name: "<my theme>", description: "Описание", volumeDisplay: "both", palette: first.palette };
+  const payload = { name: "<my theme>", description: "Описание", accent: [4, 5, 6], volumeDisplay: "both", palette: first.palette };
   const publish = { method: "POST", url: "/auth/themes/publish", payload, headers: { origin } };
   assert.equal((await app.inject(publish)).statusCode, 401);
   publish.headers.cookie = "session=test";
