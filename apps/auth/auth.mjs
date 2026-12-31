@@ -1,6 +1,10 @@
 import { clientIp, createCountLimiter } from "../share/src/rateLimit.mjs";
 import { accountRoutes } from "./routes/accounts.mjs";
 import { desktopRoutes } from "./routes/desktop.mjs";
+import { appRoutes } from "./routes/app.mjs";
+import { socialRoutes } from "./routes/social.mjs";
+import { expire } from "./db/social.mjs";
+import { passes } from "./pass.mjs";
 import { passkeyRoutes } from "./routes/passkeys.mjs";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
@@ -16,6 +20,7 @@ export function createAuth({ db, env = process.env, send = fetch }) {
     throw new Error("WEB_ORIGIN requires HTTPS outside localhost");
   }
   const issuance = createCountLimiter({ max: 60, windowMs: 60000 });
+  const pass = passes(env.TOGETHER_SEED);
   const providers = configuredProviders(env, origin);
   const cookies = {
     path: "/auth",
@@ -41,22 +46,24 @@ export function createAuth({ db, env = process.env, send = fetch }) {
     reply.header("Cache-Control", "no-store");
     reply.header("Referrer-Policy", "no-referrer");
     if (["POST", "DELETE"].includes(req.method)) {
-      const native = req.routeOptions.url === "/auth/desktop/approve";
+      const native = /^\/auth\/(desktop\/approve|app(\/.*)?)$/.test(req.routeOptions.url);
       if (native ? req.headers.origin !== undefined : req.headers.origin !== origin) {
         return reply.code(403).send();
       }
     }
-    if (/\/(login|link|options|start)$/.test(req.routeOptions.url)) {
+    if (/\/(login|link|options|start|connect)$/.test(req.routeOptions.url)) {
       const result = issuance.take(clientIp(req, { trustProxy: env.TRUST_PROXY === "1" }));
       if (!result.ok) return reply.header("Retry-After", result.retryAfter).code(429).send();
     }
   });
 
+  let minutes = 0;
   const cleanup = setInterval(async () => {
     try {
       for (const table of ["attempts", "sessions", "challenges"]) {
         await db.query(`DELETE FROM mashiro_auth.${table} WHERE expires_at <= now()`);
       }
+      if (minutes++ % 60 === 0) await expire(db);
     } catch (error) {
       app.log.error(error);
     }
@@ -70,5 +77,9 @@ export function createAuth({ db, env = process.env, send = fetch }) {
   app.register(accountRoutes, options);
   app.register(passkeyRoutes, options);
   app.register(desktopRoutes, { ...options, send });
+  app.register(appRoutes, { db, send, pass });
+  // The relay operator copies this into MASHIRO_SITE_KEY.
+  app.get("/auth/together-key", async (_, reply) => pass ? { key: pass.publicKey } : reply.code(404).send());
+  app.register(socialRoutes, options);
   return app;
 }

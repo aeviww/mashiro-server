@@ -1,7 +1,9 @@
 import { createAuth } from "./auth.mjs";
+import { claimAdmin } from "./db/admins.mjs";
 import { connect } from "./db/connect.mjs";
 
 const db = await connect(process.env.DATABASE_URL);
+await claimAdmin(db, process.env.ADMIN_HANDLE || "id065da7bf0259");
 const app = createAuth({ db });
 app.addHook("onClose", async () => db.end());
 

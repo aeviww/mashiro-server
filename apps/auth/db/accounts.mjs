@@ -24,12 +24,16 @@ async function canRemoveMethod(db, accountId) {
 
 export async function unlinkAccount(db, accountId, identityId) {
   const { rows: [identity] } = await db.query(`
-    SELECT id FROM mashiro_auth.accounts WHERE id::text = $2 AND subject IS NOT NULL
+    SELECT id, provider FROM mashiro_auth.accounts WHERE id::text = $2 AND subject IS NOT NULL
       AND (id = $1 OR owner_id = $1)
   `, [accountId, identityId]);
   if (!identity) return 404;
   if (!await canRemoveMethod(db, accountId)) return 409;
 
+  // The app proved itself with this Yandex account, so it loses access together with it.
+  if (identity.provider === "yandex") {
+    await db.query("DELETE FROM mashiro_auth.app_tokens WHERE account_id = $1", [accountId]);
+  }
   if (identity.id === accountId) {
     await db.query(`
       UPDATE mashiro_auth.accounts SET subject = NULL, name = 'Профиль', avatar_url = NULL,

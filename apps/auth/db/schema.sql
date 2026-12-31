@@ -63,3 +63,73 @@ CREATE INDEX IF NOT EXISTS challenge_expiry ON mashiro_auth.challenges(expires_a
 ALTER TABLE mashiro_auth.accounts
   ALTER COLUMN subject DROP NOT NULL,
   ADD COLUMN IF NOT EXISTS primary_identity_id integer REFERENCES mashiro_auth.accounts(id) ON DELETE SET NULL;
+
+-- Social profiles. Everything starts closed: a missing row means a private profile
+-- that collects nothing. Levels: off < me < friends < public.
+CREATE TABLE IF NOT EXISTS mashiro_auth.profiles (
+  account_id integer PRIMARY KEY REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
+  handle text UNIQUE NOT NULL,
+  display_name text,
+  bio text NOT NULL DEFAULT '',
+  show_avatar boolean NOT NULL DEFAULT false,
+  visibility text NOT NULL DEFAULT 'private' CHECK (visibility IN ('private', 'friends', 'public')),
+  online text NOT NULL DEFAULT 'off' CHECK (online IN ('off', 'me', 'friends', 'public')),
+  listening text NOT NULL DEFAULT 'off' CHECK (listening IN ('off', 'me', 'friends', 'public')),
+  history text NOT NULL DEFAULT 'off' CHECK (history IN ('off', 'me', 'friends', 'public')),
+  stats text NOT NULL DEFAULT 'off' CHECK (stats IN ('off', 'me', 'friends', 'public')),
+  seen_at timestamptz,
+  track jsonb,
+  track_until timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS mashiro_auth.plays (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  account_id integer NOT NULL REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
+  track jsonb NOT NULL,
+  played_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS plays_account ON mashiro_auth.plays(account_id, id DESC);
+CREATE INDEX IF NOT EXISTS plays_age ON mashiro_auth.plays(played_at);
+
+-- Daily totals only: turning statistics on never stores what was played and when.
+CREATE TABLE IF NOT EXISTS mashiro_auth.listening_days (
+  account_id integer NOT NULL REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
+  day date NOT NULL,
+  artist text NOT NULL,
+  seconds integer NOT NULL,
+  plays integer NOT NULL,
+  PRIMARY KEY (account_id, day, artist)
+);
+
+CREATE TABLE IF NOT EXISTS mashiro_auth.friends (
+  requester integer NOT NULL REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
+  recipient integer NOT NULL REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
+  accepted boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (requester, recipient),
+  CHECK (requester <> recipient)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS friends_pair
+  ON mashiro_auth.friends (least(requester, recipient), greatest(requester, recipient));
+
+-- A token grants device access. Browser sign-in also requires the matching Yandex identity.
+CREATE TABLE IF NOT EXISTS mashiro_auth.app_tokens (
+  token_hash text PRIMARY KEY,
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  account_id integer NOT NULL REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
+  device text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  used_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS app_token_account ON mashiro_auth.app_tokens(account_id);
+ALTER TABLE mashiro_auth.app_tokens ADD COLUMN IF NOT EXISTS desktop_subject text;
+ALTER TABLE mashiro_auth.sessions ADD COLUMN IF NOT EXISTS app_token_hash text
+  REFERENCES mashiro_auth.app_tokens(token_hash) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS session_app_token ON mashiro_auth.sessions(app_token_hash)
+  WHERE app_token_hash IS NOT NULL;
+
+-- People who review submitted themes. Filled once from ADMIN_HANDLE, then only by hand.
+CREATE TABLE IF NOT EXISTS mashiro_auth.admins (
+  account_id integer PRIMARY KEY REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

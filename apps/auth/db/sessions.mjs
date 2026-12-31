@@ -1,4 +1,5 @@
 import { hash, randomToken } from "../tokens.mjs";
+import { lockProfile } from "./accounts.mjs";
 
 export const sessionLifetime = 30 * 24 * 60 * 60;
 
@@ -47,17 +48,17 @@ export async function transaction(pool, action) {
   }
 }
 
-export async function issueSession(db, accountId, req, method) {
+export async function issueSession(db, accountId, req, method, appTokenHash = null) {
   const token = randomToken();
   await revokeSession(db, req.cookies.session);
   await db.query(`
-    INSERT INTO mashiro_auth.sessions (token_hash, account_id, expires_at, device, method)
-    VALUES ($1, $2, now() + make_interval(secs => $3), $4, $5)
-  `, [hash(token), accountId, sessionLifetime, deviceName(req), method]);
+    INSERT INTO mashiro_auth.sessions (token_hash, account_id, expires_at, device, method, app_token_hash)
+    VALUES ($1, $2, now() + make_interval(secs => $3), $4, $5, $6)
+  `, [hash(token), accountId, sessionLifetime, deviceName(req), method, appTokenHash]);
   return token;
 }
 
-export async function loginProfile(db, profile, req, method = profile.provider) {
+export async function accountFor(db, profile) {
   const account = await db.query(`
     INSERT INTO mashiro_auth.accounts (provider, subject, name, avatar_url)
     VALUES ($1, $2, $3, $4)
@@ -65,15 +66,30 @@ export async function loginProfile(db, profile, req, method = profile.provider) 
     SET name = excluded.name, avatar_url = excluded.avatar_url
     RETURNING coalesce(owner_id, id) AS owner
   `, [profile.provider, profile.id, profile.name, profile.avatarUrl]);
-  return issueSession(db, account.rows[0].owner, req, method);
+  return account.rows[0].owner;
 }
 
+export async function loginProfile(db, profile, req, method = profile.provider) {
+  return issueSession(db, await accountFor(db, profile), req, method);
+}
+
+export async function hasProvider(db, accountId, provider) {
+  const { rowCount } = await db.query(`SELECT 1 FROM mashiro_auth.accounts
+    WHERE (id = $1 OR owner_id = $1) AND provider = $2 AND subject IS NOT NULL LIMIT 1`, [accountId, provider]);
+  return rowCount > 0;
+}
+
+// One Yandex and one Discord account per profile, and one profile per account.
 export async function linkProfile(db, profile, sessionHash) {
+  const { rows: [session] } = await db.query(`SELECT account_id FROM mashiro_auth.sessions
+    WHERE token_hash = $1 AND expires_at > now()`, [sessionHash]);
+  if (!session) return "failed";
+  await lockProfile(db, session.account_id);
+  if (await hasProvider(db, session.account_id, profile.provider)) return "exists";
   const linked = await db.query(`
     INSERT INTO mashiro_auth.accounts (provider, subject, name, avatar_url, owner_id)
-    SELECT $1, $2, $3, $4, account_id FROM mashiro_auth.sessions
-    WHERE token_hash = $5 AND expires_at > now()
+    VALUES ($1, $2, $3, $4, $5)
     ON CONFLICT (provider, subject) DO NOTHING
-  `, [profile.provider, profile.id, profile.name, profile.avatarUrl, sessionHash]);
-  return linked.rowCount === 1;
+  `, [profile.provider, profile.id, profile.name, profile.avatarUrl, session.account_id]);
+  return linked.rowCount ? "ok" : "taken";
 }

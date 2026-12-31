@@ -1,4 +1,5 @@
 import { findUser, revokeSession } from "../db/sessions.mjs";
+import { isAdmin } from "../db/admins.mjs";
 import { hash } from "../tokens.mjs";
 
 export async function sessionRoutes(app, { db, providers, cookies }) {
@@ -7,7 +8,7 @@ export async function sessionRoutes(app, { db, providers, cookies }) {
     const data = { user, providers: [...providers.keys()] };
     if (!user) return data;
 
-    const [accounts, sessions, keys] = await Promise.all([
+    const [accounts, sessions, keys, admin] = await Promise.all([
       db.query(`SELECT id, provider, name, avatar_url AS "avatarUrl"
         FROM mashiro_auth.accounts WHERE (id = $1 OR owner_id = $1) AND subject IS NOT NULL ORDER BY id`, [user.id]),
       db.query(`SELECT id, device, method, created_at AS "createdAt", expires_at AS "expiresAt",
@@ -16,8 +17,9 @@ export async function sessionRoutes(app, { db, providers, cookies }) {
         ORDER BY current DESC, created_at DESC`, [user.id, hash(req.cookies.session)]),
       db.query(`SELECT id, device, created_at AS "createdAt"
         FROM mashiro_auth.passkeys WHERE account_id = $1 ORDER BY created_at DESC`, [user.id]),
+      isAdmin(db, user.id),
     ]);
-    return { ...data, accounts: accounts.rows, sessions: sessions.rows, passkeys: keys.rows };
+    return { ...data, user: { ...user, admin }, accounts: accounts.rows, sessions: sessions.rows, passkeys: keys.rows };
   });
 
   app.delete("/auth/sessions/:id", async (req, reply) => {
