@@ -10,10 +10,10 @@ const visible = computed(() => (data.value ?? []).filter(
 </script>
 
 <template>
-  <main class="container-site py-12 text-muted">
-    <h1 class="mb-6 text-4xl font-bold tracking-tight text-white sm:text-5xl">Каталог аддонов</h1>
-    <nav class="mb-7 flex gap-2" v-if="data?.length" aria-label="Тип аддона">
-      <button class="rounded-full bg-control px-4 py-2 text-sm hover:bg-hover aria-pressed:bg-white aria-pressed:text-page" v-for="(label, key) in types" :key="key"
+  <main class="pb-24 text-muted"><div class="container-site">
+    <PageHero class="text-white" title="Аддоны" lead="Палитры и пресеты размеров для mashiro."/>
+    <nav class="tabs mb-7" v-if="data?.length" aria-label="Тип аддона">
+      <button class="tab" v-for="(label, key) in types" :key="key"
         :aria-pressed="selected === key" @click="selected = key">{{ label }}</button>
     </nav>
     <p v-if="status === 'pending'" role="status">Загружаем каталог…</p>
@@ -23,7 +23,7 @@ const visible = computed(() => (data.value ?? []).filter(
     </div>
     <p v-else-if="!visible.length">Здесь появятся темы и пресеты для mashiro.</p>
     <section v-else class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-      <article class="overflow-hidden rounded-2xl bg-panel pb-5" v-for="item in visible" :key="item.id">
+      <article class="overflow-hidden rounded-3xl bg-panel pb-5" v-for="item in visible" :key="item.id">
         <div v-if="item.type === 'theme'" class="mb-5 flex h-36 items-center justify-center gap-5" aria-hidden="true"
           :style="{ background: item.values.customBackground, color: item.values.accent }">
           <div class="grid size-20 place-items-center rounded-full bg-[repeating-radial-gradient(transparent_0_3px,#0003_4px_5px)] after:size-7 after:rounded-full after:bg-current" :style="{ backgroundColor: item.values.customSurface }"></div>
@@ -44,5 +44,5 @@ const visible = computed(() => (data.value ?? []).filter(
         <p class="mx-5 text-sm">{{ item.description }}</p>
       </article>
     </section>
-  </main>
+  </div></main>
 </template>

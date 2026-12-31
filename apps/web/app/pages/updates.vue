@@ -32,17 +32,16 @@ onUnmounted(() => clearTimeout(retry))
 </script>
 
 <template>
-  <main class="container-site py-6 sm:py-12">
-    <div class="mb-8 flex flex-wrap items-center justify-between gap-5">
-      <h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl">Обновления</h1>
-      <nav class="flex rounded-full bg-panel p-1" aria-label="Ветка релизов">
+  <main class="pb-24"><div class="container-site">
+    <PageHero title="Обновления" lead="noweb — нативное приложение, v2 — прежняя версия на Tauri.">
+      <nav class="tabs" aria-label="Ветка релизов">
         <NuxtLink v-for="name in ['noweb', 'v2']" :key="name" :to="target(name)"
           :aria-current="branch === name ? 'page' : undefined"
-          class="flex items-center gap-2 rounded-full px-5 py-2 text-sm font-bold text-muted hover:text-white aria-[current=page]:bg-control aria-[current=page]:text-accent">
+          class="tab">
           <Icon name="tabler:git-branch" size="17" />{{ name }}
         </NuxtLink>
       </nav>
-    </div>
+    </PageHero>
 
     <div v-if="error || data?.stale || !release" class="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-panel p-5 text-muted" role="status">
       <span v-if="data?.stale && release">GitHub недоступен. Сохранённая копия от {{ date(data.at) }}</span>
@@ -64,9 +63,9 @@ onUnmounted(() => clearTimeout(retry))
           <time class="mt-1 block whitespace-nowrap text-xs text-muted md:pl-6" :datetime="v.date">{{ date(v.date) }}</time>
         </NuxtLink>
       </nav>
-      <article class="min-w-0">
+      <Transition name="swap" mode="out-in"><article :key="release.tag" class="min-w-0">
         <p v-if="route.query.version && route.query.version !== release.tag" class="mb-4 text-muted">Версия не найдена. Открыт последний выпуск ветки.</p>
-        <div class="release-cover relative isolate overflow-hidden rounded-3xl bg-panel p-6 sm:p-9" :class="{ violet: branch === 'v2' }">
+        <div class="frame"><div class="release-cover relative isolate overflow-hidden bg-panel p-6 sm:p-9" :class="{ violet: branch === 'v2' }">
           <svg class="absolute inset-y-0 right-0 -z-10 h-full w-[56%] opacity-40 sm:opacity-95" viewBox="0 0 450 250" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
             <g fill="none" stroke="currentColor" stroke-width="1.25">
               <path v-for="i in 46" :key="i" :opacity="0.22 + i/70"
@@ -89,8 +88,8 @@ onUnmounted(() => clearTimeout(retry))
           </div>
           <NuxtLink id="version-link" :to="target(branch,release.tag)" :class="sharing ? 'mt-3 block text-white underline' : 'hidden'">Ссылка на релиз</NuxtLink>
           <span class="sr-only" aria-live="polite">{{ copied ? 'Ссылка скопирована' : '' }}</span>
-        </div>
-        <div v-if="files" class="mt-3 grid gap-5 rounded-2xl bg-panel p-5">
+        </div></div>
+        <Transition name="reveal"><div v-if="files" class="reveal"><div><div class="mt-3 grid gap-5 rounded-2xl bg-panel p-5">
           <section v-for="platform in platforms" :key="platform">
             <h3 class="mb-1 font-bold">{{ platform }}</h3>
             <a v-for="file in release.files.filter(f => f.platform === platform)" :key="file.url" :href="file.url"
@@ -99,7 +98,7 @@ onUnmounted(() => clearTimeout(retry))
               <span class="ml-auto shrink-0 text-xs text-muted">{{ (file.size / 1048576).toFixed(1) }} МБ</span>
             </a>
           </section>
-        </div>
+        </div></div></div></Transition>
         <div class="mt-8 max-w-[74ch] space-y-7 leading-7 text-zinc-300 [overflow-wrap:anywhere]">
           <section v-for="(group,i) in notes" :key="i" class="space-y-2">
             <h3 v-if="group.title" class="mb-3 text-xl font-bold text-white first-letter:uppercase">{{ group.title }}</h3>
@@ -107,9 +106,9 @@ onUnmounted(() => clearTimeout(retry))
           </section>
           <a class="inline-flex items-center gap-2 text-accent" :href="release.url">Оригинал на GitHub <Icon name="tabler:arrow-up-right"/></a>
         </div>
-      </article>
+      </article></Transition>
     </div>
-  </main>
+  </div></main>
 </template>
 
 <style scoped>

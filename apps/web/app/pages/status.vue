@@ -59,16 +59,15 @@ watch(period, () => { selected.value = null })
 </script>
 
 <template>
-  <main class="container-site py-6 sm:py-12">
-    <div class="mx-auto max-w-[920px]">
-      <div class="mb-7 flex flex-wrap items-center justify-between gap-4">
-        <h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl">Статус сервисов</h1>
-        <button class="flex items-center gap-2 text-sm text-muted hover:text-accent" @click="copyReport">
+  <main class="pb-24"><div class="container-site">
+    <div>
+      <PageHero title="Статус сервисов" lead="Сервер проверяет их каждую минуту и хранит историю сбоев.">
+        <button class="pill-quiet" @click="copyReport">
           <Icon :name="copied ? 'tabler:check' : 'tabler:copy'" size="17"/>{{ copied ? 'Скопировано' : 'Скопировать отчёт' }}
         </button>
-      </div>
+      </PageHero>
       <pre v-if="showReport" class="mb-4 whitespace-pre-wrap rounded-xl bg-control p-4 text-sm">{{ summary }}</pre>
-      <section class="summary flex items-center gap-4 rounded-3xl px-5 py-6 sm:px-7" :class="overall" aria-live="polite">
+      <div class="frame"><section class="summary flex items-center gap-4 px-5 py-6 sm:px-7" :class="overall" aria-live="polite">
         <div class="signal grid size-12 shrink-0 place-items-center rounded-full">
           <Icon :name="overall === 'ok' ? 'tabler:check' : overall === 'unknown' ? 'tabler:clock' : 'tabler:alert-triangle'" size="26"/>
         </div>
@@ -79,7 +78,7 @@ watch(period, () => { selected.value = null })
         <button class="ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20" :disabled="status === 'pending'" title="Обновить данные" aria-label="Обновить данные" @click="refresh()">
           <Icon name="tabler:refresh" :class="{ 'motion-safe:animate-spin': status === 'pending' }" size="19"/>
         </button>
-      </section>
+      </section></div>
       <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <button class="flex items-center gap-2 rounded-full bg-control px-4 py-2 font-semibold hover:bg-hover" :disabled="testing" @click="test">
           <Icon name="tabler:device-mobile-check" size="18"/>{{ testing ? 'Проверяем…' : local ? 'Проверить ещё раз' : 'Проверить с устройства' }}
@@ -90,8 +89,8 @@ watch(period, () => { selected.value = null })
       <template v-else-if="data">
         <div class="mb-2 mt-9 flex flex-wrap items-center justify-between gap-3">
           <h2 class="text-xl font-bold">Проверки</h2>
-          <div class="flex gap-1 rounded-full bg-panel p-1">
-            <button v-for="(label,key) in { '24h':'24 часа','7d':'7 дней' }" :key="key" class="rounded-full px-4 py-2 text-sm font-bold text-muted aria-pressed:bg-control aria-pressed:text-white" :aria-pressed="period === key" @click="period = key">{{ label }}</button>
+          <div class="tabs">
+            <button v-for="(label,key) in { '24h':'24 часа','7d':'7 дней' }" :key="key" class="tab" :aria-pressed="period === key" @click="period = key">{{ label }}</button>
           </div>
         </div>
         <section v-for="s in data.checks" :key="s.name" class="border-b border-white/10 py-5">
@@ -103,7 +102,7 @@ watch(period, () => { selected.value = null })
             <span class="state text-xs font-bold sm:text-sm" :class="[kind(s.last), {'ml-auto': !(s.last > 0)}]">{{ labels[kind(s.last)] }}</span>
           </button>
           <p v-if="local" class="mt-2 text-sm" :class="local[s.name] < 0 ? 'text-rose-200' : 'text-muted'">{{ deviceLabel(s) }}</p>
-          <p v-if="opened === s.name" class="mt-2 text-sm text-muted">{{ details[s.name][2] }}</p>
+          <Transition name="reveal"><div v-if="opened === s.name" class="reveal"><p class="text-sm text-muted"><span class="block pt-2">{{ details[s.name][2] }}</span></p></div></Transition>
           <p v-if="s.last < 0" class="mt-2 text-sm text-rose-200">{{ details[s.name][3] }}</p>
           <div class="my-2 flex" @mouseleave="selected = null">
             <button v-for="(b,i) in s.bins" :key="i" class="bar" :class="!b.n ? 'unknown' : b.failed ? 'down' : b.slow ? 'slow' : 'ok'"
@@ -132,7 +131,7 @@ watch(period, () => { selected.value = null })
         <p class="mt-7 max-w-[78ch] text-sm leading-6 text-muted">Проверки выполняет сервер сайта. Серые интервалы означают отсутствие замеров. Ответ от 1,2 секунды отмечается как задержка. Кнопка «Проверить с устройства» запрашивает публичные страницы и API без авторизации. Результат виден только вам. Доступность Яндекс Музыки не измеряется.</p>
       </template>
     </div>
-  </main>
+  </div></main>
 </template>
 
 <style scoped>
@@ -145,7 +144,7 @@ watch(period, () => { selected.value = null })
 .state { color:var(--tone) }
 .state::before,.legend::before { content:'';display:inline-block;width:7px;height:7px;border-radius:100%;margin-right:7px;background:var(--tone) }
 .bar { flex:1;height:34px;padding:4px 1.5px }
-.bar::after { content:'';display:block;width:100%;height:100%;border-radius:3px;background:var(--tone) }
+.bar::after { transition:background-color .3s,scale .2s;content:'';display:block;width:100%;height:100%;border-radius:3px;background:var(--tone) }
 .bar.unknown::after,.legend.unknown::before { background:#37343d }
 .bar:hover::after,.bar:focus::after { outline:1px solid white }
 @media(max-width:600px){ .bar {padding-inline:1px} }
