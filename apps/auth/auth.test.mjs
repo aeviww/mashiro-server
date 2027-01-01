@@ -640,7 +640,8 @@ test("the administrator stays the same account when the handle changes hands", a
 });
 
 test("track cover redirects only to the Yandex image host", async t => {
-  const covers = { 1: "avatars.yandex.net/get-music-content/1/a/%%", 2: "example.com/a/%%" };
+  const covers = { 1: "avatars.yandex.net/get-music-content/1/a/%%", 2: "example.com/a/%%",
+    4: "music-avatars.music.yandex.net/get-music-content/1/a/%%" };
   const app = createAuth({ db, env: {}, send: async url => {
     const coverUri = covers[url.split("/").pop()];
     return coverUri ? Response.json({ result: [{ coverUri }] }) : new Response(null, { status: 404 });
@@ -650,6 +651,8 @@ test("track cover redirects only to the Yandex image host", async t => {
     const found = await app.inject({ method, url: "/auth/track-cover/1" });
     assert.equal(found.statusCode, 302);
     assert.equal(new URL(found.headers.location).hostname, "avatars.yandex.net");
+    const current = await app.inject({ method, url: "/auth/track-cover/4" });
+    assert.equal(current.headers.location, "https://music-avatars.music.yandex.net/get-music-content/1/a/200x200");
     for (const id of ["2", "3", "x"]) {
       assert.equal((await app.inject({ method, url: "/auth/track-cover/" + id })).statusCode, 404);
     }

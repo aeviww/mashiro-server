@@ -1,4 +1,5 @@
-const coverHosts = new Set(["avatars.yandex.net", "avatars.mds.yandex.net"]);
+const coverHosts = new Set(["avatars.yandex.net", "avatars.mds.yandex.net",
+  "music-avatars.music.yandex.net"]);
 
 export function trackCoverUrl(value) {
   if (typeof value !== "string") return null;
