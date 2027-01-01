@@ -15,7 +15,7 @@ onMounted(() => {
   <main class="pb-24">
     <div class="container-site">
     <PageHero title="Темы для mashiro" lead="Выберите тему с удобным меню, расположением плеера и цветами.">
-      <NuxtLink to="/theme/create" class="pill-white"><Icon name="tabler:palette" size="20"/> Создать тему</NuxtLink>
+      <NuxtLink to="/theme/create" class="pill-white"><Icon name="tabler:upload" size="20"/> Загрузить JSON</NuxtLink>
       <NuxtLink to="/theme/docs" class="pill-quiet"><Icon name="tabler:book" size="18"/> Документация</NuxtLink>
     </PageHero>
     <ThemeMine />

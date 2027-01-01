@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { editedDesign, parseTheme, themeFromHash, themeText, volumeModes, labels } from './file.js'
+import { parseTheme, themeText, volumeModes, labels } from './file.js'
 
 const palette = Object.fromEntries(Object.keys(labels).map(key => [key, [1, 2, 3]]))
 
@@ -22,15 +22,12 @@ test('accent survives a file and stays optional', () => {
   assert.throws(() => parseTheme(JSON.stringify({ palette, accent: [1, 2, 300] })))
 })
 
-test('the app can hand a theme over in the link fragment', () => {
-  const link = data => '#theme=' + Buffer.from(JSON.stringify(data)).toString('base64url')
-  const theme = themeFromHash(link({ name: 'Сумерки', description: '', accent: '#040506', palette, volumeDisplay: 'both' }))
+test('a JSON theme retains the publication metadata', () => {
+  const theme = parseTheme(themeText({ name: 'Сумерки', description: 'Вечерняя тема', accent: '#040506', palette }))
   assert.equal(theme.name, 'Сумерки')
+  assert.equal(theme.description, 'Вечерняя тема')
   assert.deepEqual(theme.accent, [4, 5, 6])
-  assert.equal(themeFromHash(''), null)
-  assert.equal(themeFromHash('#file'), null)
-  assert.throws(() => themeFromHash(link({ palette: {} })))
-  assert.throws(() => themeFromHash('#theme=abc'))
+  assert.throws(() => parseTheme(JSON.stringify({ palette: {} })))
 })
 
 test('player height survives export and rejects unsupported sizes', () => {
@@ -52,15 +49,12 @@ test('catalog download retains the sidebar, search, player and corners', () => {
   assert.deepEqual(JSON.parse(themeText({ palette, design, playerHeight: 60 })).design, design)
 })
 
-test('image data and animation settings survive editing a native file', () => {
+test('image data and animation settings survive importing a native file', () => {
   const images = { knob: 'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==' }
-  const design = { effects: { scene: 'snow', density: 44 }, layout: { player: { top: true } } }
-  const draft = parseTheme(themeText({ palette, design, images }))
-  draft.playerHeight = 61
-  const exported = JSON.parse(themeText({ ...draft, design: editedDesign(draft) }))
-  assert.deepEqual(exported.images, images)
-  assert.deepEqual(exported.design.effects, design.effects)
-  assert.equal(exported.design.layout.player.top, true)
-  assert.equal(exported.design.layout.player.height, 61)
+  const design = { effects: { scene: 'snow', density: 44 }, layout: { player: { top: true, height: 61 } } }
+  const imported = parseTheme(themeText({ palette, design, images }))
+  assert.deepEqual(imported.images, images)
+  assert.deepEqual(imported.design, design)
+  assert.equal(imported.playerHeight, 61)
   assert.throws(() => parseTheme(JSON.stringify({ palette, images: { logo: 'C:/image.png' } })))
 })

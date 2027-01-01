@@ -65,12 +65,6 @@ function parseImages(images = {}) {
   return result
 }
 
-export function editedDesign({ design = {}, playerHeight, volumeDisplay }) {
-  const player = design.layout?.player ?? {}
-  return { ...design, layout: { ...design.layout, player: { ...player, height: playerHeight,
-    volume: { ...player.volume, display: volumeDisplay, percent: volumeDisplay === 'percent' } } } }
-}
-
 export function parseTheme(text) {
   const data = JSON.parse(text)
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Ожидается объект JSON.')
@@ -109,15 +103,6 @@ export function parseTheme(text) {
     result[field] = data[field]
   }
   return result
-}
-
-// The app opens the editor as /theme/create#theme=<base64url JSON>.
-// A fragment stays in the browser, so an unpublished theme never reaches the server.
-export function themeFromHash(hash) {
-  const encoded = hash.match(/^#theme=([\w-]{1,4096})$/)?.[1]
-  if (!encoded) return null
-  const binary = atob(encoded.replace(/-/g, '+').replace(/_/g, '/'))
-  return parseTheme(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(binary, c => c.charCodeAt(0))))
 }
 
 export function themeText({ name, description, author, accent, palette, volumeDisplay, playerHeight, design: preset, images }) {
