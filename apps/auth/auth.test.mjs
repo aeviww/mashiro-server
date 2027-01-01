@@ -6,6 +6,7 @@ import test, { after, before } from "node:test";
 import { connect } from "./db/connect.mjs";
 import { expire } from "./db/social.mjs";
 import { startPostgres } from "./db/local.mjs";
+import { trackCoverUrl } from "./yandex.mjs";
 import { createAuth } from "./auth.mjs";
 
 const origin = "http://127.0.0.1:3000";
@@ -499,6 +500,15 @@ test("the app reports only what is allowed, and each viewer sees only their leve
   assert.equal((await view(owner, friend)).track.cover,
     "https://avatars.mds.yandex.net/get-music-content/1/cover/200x200");
 
+  // Plays saved without a cover get it once the app reports the same track again.
+  const bare = { ...track, id: "200", cover: null };
+  await report({ playing: null, listened: [{ track: bare, seconds: 45, counted: true }] });
+  const lastPlay = async () => (await view(owner, stranger)).history[0].track;
+  assert.equal((await lastPlay()).cover, null);
+  const fresh = "https://music-avatars.music.yandex.net/get-music-content/1/cover/200x200";
+  await report({ playing: { ...bare, cover: fresh } });
+  assert.deepEqual(await lastPlay(), { ...bare, cover: fresh, albumId: bare.albumId ?? null });
+
   // Files, foreign covers and impossible durations are refused.
   for (const bad of [{ playing: { ...track, id: "local:C:/music.mp3" } }, { listened: [{ track, seconds: 99999 }] },
     { listened: "x" }, { listened: Array(51).fill(listened[0]) }]) {
@@ -639,22 +649,11 @@ test("the administrator stays the same account when the handle changes hands", a
   assert.equal(await admin(first), true);
 });
 
-test("track cover redirects only to the Yandex image host", async t => {
-  const covers = { 1: "avatars.yandex.net/get-music-content/1/a/%%", 2: "example.com/a/%%",
-    4: "music-avatars.music.yandex.net/get-music-content/1/a/%%" };
-  const app = createAuth({ db, env: {}, send: async url => {
-    const coverUri = covers[url.split("/").pop()];
-    return coverUri ? Response.json({ result: [{ coverUri }] }) : new Response(null, { status: 404 });
-  } });
-  t.after(() => app.close());
-  for (const method of ["GET", "HEAD"]) {
-    const found = await app.inject({ method, url: "/auth/track-cover/1" });
-    assert.equal(found.statusCode, 302);
-    assert.equal(new URL(found.headers.location).hostname, "avatars.yandex.net");
-    const current = await app.inject({ method, url: "/auth/track-cover/4" });
-    assert.equal(current.headers.location, "https://music-avatars.music.yandex.net/get-music-content/1/a/200x200");
-    for (const id of ["2", "3", "x"]) {
-      assert.equal((await app.inject({ method, url: "/auth/track-cover/" + id })).statusCode, 404);
-    }
+test("covers come from the Yandex image hosts only", () => {
+  for (const host of ["avatars.yandex.net", "avatars.mds.yandex.net", "music-avatars.music.yandex.net"]) {
+    assert.equal(trackCoverUrl(host + "/get-music-content/1/a/%%"), `https://${host}/get-music-content/1/a/200x200`);
+  }
+  for (const bad of ["example.com/a/%%", "http://avatars.yandex.net/a", "https://avatars.yandex.net/", null]) {
+    assert.equal(trackCoverUrl(bad), null);
   }
 });

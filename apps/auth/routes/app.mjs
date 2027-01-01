@@ -17,26 +17,6 @@ function trackOf(value) {
 }
 
 export async function appRoutes(app, { db, send, pass, authorized }) {
-  app.get("/auth/track-cover/:id", async (req, reply) => {
-    const { id } = req.params;
-    if (!/^\d{1,20}$/.test(id)) return reply.code(404).send();
-    const track = await send(`https://api.music.yandex.net/tracks/${id}`, {
-      redirect: "error", signal: AbortSignal.timeout(3000),
-    }).then(async response => {
-      if (!response.ok) throw new Error("Yandex Music answered " + response.status);
-      return (await response.json()).result?.[0];
-    }).catch(error => {
-      req.log.warn({ trackId: id, reason: error.cause?.code ?? error.message }, "Track cover lookup failed");
-      return null;
-    });
-    const cover = trackCoverUrl(track?.coverUri) ?? trackCoverUrl(track?.albums?.[0]?.coverUri);
-    if (!cover) {
-      if (track) req.log.warn({ trackId: id, coverUri: track.coverUri }, "Track cover was not accepted");
-      return reply.code(404).send();
-    }
-    return reply.header("Cache-Control", "public, max-age=86400").redirect(cover);
-  });
-
   async function answer(profile) {
     const { handle, displayName, name, avatarUrl } = await ownCard(db, profile.account_id);
     return { visibility: profile.visibility, collected: collected(profile),
