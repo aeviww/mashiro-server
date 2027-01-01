@@ -18,7 +18,7 @@ const invalid = computed(() => !/^[a-z0-9_]{3,24}$/.test(form.handle.trim()))
     <h2>Страница</h2>
     <p class="hint">Имя из Яндекса или Discord сайт никому не показывает. Другие увидят только то, что написано здесь.</p>
     <form class="card" @submit.prevent="emit('save', changes)">
-      <label class="field"><span>Имя</span>
+      <label class="field"><span>Ник</span>
         <input v-model="form.displayName" maxlength="40" :placeholder="'@' + settings.handle" autocomplete="off">
       </label>
       <label class="field"><span>Адрес</span>

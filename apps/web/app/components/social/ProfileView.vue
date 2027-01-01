@@ -12,7 +12,7 @@ const empty = computed(() => !props.user.track && !props.user.history && !props.
         <UserAvatar :user="user" class="size-24 bg-control! text-4xl sm:size-36 sm:text-6xl" />
       </div>
       <div class="min-w-0 flex-1 basis-60 pt-3">
-        <h1 class="page-title wrap-anywhere">{{ user.name }}</h1>
+        <slot name="title"><h1 class="page-title wrap-anywhere">{{ user.name }}</h1></slot>
         <p class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-muted">
           <span v-if="user.name !== '@' + user.handle">@{{ user.handle }}</span>
           <SocialPresence v-if="!user.track" :user="user" />

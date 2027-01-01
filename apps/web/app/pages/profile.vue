@@ -1,4 +1,6 @@
 <script setup>
+import NameEditor from '../components/profile/NameEditor.vue'
+
 useHead({ title: 'Мой профиль · mashiro' })
 const { data, error, refresh } = useProfile()
 const eyes = { self: 'Вижу я', friend: 'Друзья', none: 'Все' }
@@ -6,7 +8,12 @@ const as = ref('self')
 const preview = ref(null)
 const hidden = ref(false)
 const copied = ref(false)
-const user = computed(() => as.value === 'self' ? data.value?.page : preview.value)
+const own = computed(() => {
+  if (!data.value) return null
+  const { page, settings } = data.value
+  return { ...page, name: settings.displayName || '@' + settings.handle }
+})
+const user = computed(() => as.value === 'self' ? own.value : preview.value)
 
 async function look(next) {
   as.value = next
@@ -19,6 +26,11 @@ async function look(next) {
   } catch {
     if (as.value === next) hidden.value = true
   }
+}
+
+function renamed(settings) {
+  data.value = { ...data.value, settings }
+  refresh()
 }
 
 async function share() {
@@ -57,6 +69,9 @@ usePolling(() => { if (data.value) refresh() })
           <NuxtLink to="/settings#privacy" class="pill-quiet">Изменить доступ</NuxtLink>
         </PageHero>
         <div v-else-if="user" :key="as"><SocialProfileView :user="user" own>
+          <template v-if="as === 'self'" #title>
+            <NameEditor :name="data.settings.displayName || ''" :handle="data.settings.handle" @saved="renamed" />
+          </template>
           <template v-if="as === 'self'">
             <NuxtLink to="/settings" class="pill-white"><Icon name="tabler:adjustments-horizontal" size="19" /> Настроить</NuxtLink>
             <NuxtLink v-if="!data.apps.length" to="/settings?connect=app#devices" class="pill-quiet">
