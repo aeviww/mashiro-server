@@ -187,6 +187,11 @@ export async function record(db, accountId, { playing, listened }) {
       track_until = CASE WHEN $2::jsonb IS NULL THEN NULL ELSE now() + ${presence} END WHERE account_id = $1`,
     [accountId, playing ? JSON.stringify(playing) : null]);
   }
+  // Only the app asks Yandex for covers. Plays saved without one get it from a later report.
+  for (const { id, cover } of [playing, ...listened.map(item => item.track)].filter(track => track?.cover)) {
+    await db.query(`UPDATE mashiro_auth.plays SET track = jsonb_set(track, '{cover}', to_jsonb($3::text))
+      WHERE account_id = $1 AND track->>'id' = $2 AND track->>'cover' IS NULL`, [accountId, id, cover]);
+  }
   for (const { track, seconds, counted } of listened) {
     if (counted && profile.history !== "off") {
       await db.query("INSERT INTO mashiro_auth.plays (account_id, track) VALUES ($1, $2)", [accountId, JSON.stringify(track)]);
