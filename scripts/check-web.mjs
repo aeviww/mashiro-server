@@ -56,11 +56,6 @@ try {
   pg = await startPostgres(join(dir, "pg"), Number(process.env.CHECK_PG_PORT || 55434));
   db = await connect(pg.connectionString);
   auth = createAuth({ db, env, send: async (url, opts) => {
-    if (url === "https://api.music.yandex.net/tracks/1") {
-      return Response.json({ result: [{ albums: [
-        { coverUri: "avatars.mds.yandex.net/get-music-content/1/test/%%" },
-      ] }] });
-    }
     assert.equal(url, "https://api.music.yandex.net/account/status");
     const identity = { "OAuth fixture": 7, "OAuth second": 8 }[opts.headers.authorization];
     assert.ok(identity);
@@ -137,13 +132,12 @@ try {
   const app = { method: "POST", headers: { authorization: "OAuth fixture" }, body: { device: "Windows" } };
   await call("/auth/app/connect", 403, { ...app, headers: { ...app.headers, origin } });
   const { token } = await (await call("/auth/app/connect", 200, app)).json();
-  const playing = { id: "1", title: "Song", artist: "Band" };
+  const playing = { id: "1", title: "Song", artist: "Band",
+    cover: "https://music-avatars.music.yandex.net/get-music-content/1/test/200x200" };
   await call("/auth/app/activity", 200, { method: "POST", headers: { authorization: "Bearer " + token }, body: { playing } });
-  assert.equal((await (await call("/auth/users/" + social.settings.handle, 200)).json()).track.title, "Song");
-  const cover = await fetch(origin + "/auth/track-cover/1", { redirect: "manual", signal: AbortSignal.timeout(8000) });
-  assert.equal(cover.status, 302);
-  assert.equal(cover.headers.get("location"), "https://avatars.mds.yandex.net/get-music-content/1/test/200x200");
-  await call("/auth/track-cover/invalid", 404);
+  const { track } = await (await call("/auth/users/" + social.settings.handle, 200)).json();
+  assert.equal(track.title, "Song");
+  assert.equal(track.cover, playing.cover);
   const publish = { method: "POST", headers, body: draft };
   const { id } = await (await call("/auth/themes/publish", 201, publish)).json();
   const published = async () => (await (await call("/api/v1/themes", 200)).json()).some(t => t.id === id);
