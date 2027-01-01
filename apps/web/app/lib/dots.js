@@ -4,7 +4,8 @@ const reach = 92
 const ringLife = 1.25
 
 export function dotWord(canvas, text = 'mashiro') {
-  const context = canvas.getContext('2d')
+  const context = canvas?.getContext('2d')
+  if (!context) return
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const pointer = { x: -9999, y: -9999, power: 0, inside: false }
   let dots = new Float32Array(0) // home x, home y, radius, dx, dy, vx, vy, heat
@@ -15,10 +16,11 @@ export function dotWord(canvas, text = 'mashiro') {
   function layout() {
     const box = canvas.getBoundingClientRect()
     if (!box.width || (box.width === width && count)) return
-    width = box.width
-    cell = Math.max(4.6, width / 168)
     const probe = document.createElement('canvas')
     const pen = probe.getContext('2d', { willReadFrequently: true })
+    if (!pen) return
+    width = box.width
+    cell = Math.max(4.6, width / 168)
     const face = size => `800 ${size}px "Manrope Variable", sans-serif`
     pen.font = face(100)
     const size = 100 * width * .985 / pen.measureText(text).width

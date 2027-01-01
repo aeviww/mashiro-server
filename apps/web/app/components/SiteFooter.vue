@@ -1,8 +1,20 @@
 <script setup>
+import { dotWord } from '~/lib/dots'
+
 const { public: { commit } } = useRuntimeConfig()
+const word = useTemplateRef('word')
+
+watch(word, (canvas, _previous, onCleanup) => {
+  if (!canvas) return
+  const stop = dotWord(canvas)
+  if (stop) onCleanup(stop)
+}, { flush: 'post' })
 </script>
 
 <template>
+  <div class="container-site overflow-hidden pt-10 sm:pt-16">
+    <canvas ref="word" class="word block w-full" aria-hidden="true" />
+  </div>
   <footer class="container-site space-y-5 border-t border-white/15 pt-7 pb-9 text-sm text-subtle [&_a:hover]:text-accent">
     <div class="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
       <NuxtLink class="flex items-center gap-2 text-xl font-bold tracking-tight text-white" to="/">
@@ -30,3 +42,7 @@ const { public: { commit } } = useRuntimeConfig()
     </div>
   </footer>
 </template>
+
+<style scoped>
+.word { aspect-ratio: 4.4; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+</style>
