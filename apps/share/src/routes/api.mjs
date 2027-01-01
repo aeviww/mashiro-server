@@ -1,6 +1,8 @@
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import sharp from "sharp";
 import { isAuthorized } from "../auth.mjs";
-import { HttpError, requestBaseUrl } from "../http.mjs";
-import { detectImageType } from "../media.mjs";
+import { HttpError } from "../http.mjs";
+import { sourceLink } from "../media.mjs";
 import {
   clientIp,
   createAmountLimiter,
@@ -11,16 +13,7 @@ function text(value, limit = 300) {
   return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
-function httpUrl(value) {
-  try {
-    const url = new URL(String(value || ""));
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? url.toString()
-      : "";
-  } catch {
-    return "";
-  }
-}
+const digest = value => createHash("sha256").update(value).digest();
 
 function duration(value) {
   const seconds = Math.round(Number(value) || 0);
@@ -43,8 +36,18 @@ export async function apiRoutes(app, { config, storage }) {
     const limit = apiLimit.take(ip);
     if (!limit.ok) tooManyRequests(reply, limit);
     if (!isAuthorized(req, config.token)) throw new HttpError(401, "unauthorized");
+    reply.header("Cache-Control", "no-store");
     if (req.params.id && !config.idPattern.test(req.params.id)) {
       throw new HttpError(400, "bad id");
+    }
+    if (req.params.id) {
+      const token = req.headers["x-track-token"];
+      if (!token || !/^[\w-]{43}$/.test(token)) throw new HttpError(403, "forbidden");
+      const meta = await storage.readMeta(req.params.id);
+      if (!/^[a-f0-9]{64}$/.test(meta?.writeHash) ||
+          !timingSafeEqual(digest(token), Buffer.from(meta.writeHash, "hex"))) {
+        throw new HttpError(403, "forbidden");
+      }
     }
   });
 
@@ -53,16 +56,18 @@ export async function apiRoutes(app, { config, storage }) {
     if (!limit.ok) tooManyRequests(reply, limit);
 
     const body = req.body ?? {};
+    const writeToken = randomBytes(32).toString("base64url");
     const id = await storage.create({
+      writeHash: digest(writeToken).toString("hex"),
       title: text(body.title) || "Без названия",
       artist: text(body.artist),
       album: text(body.album),
       duration: duration(body.duration),
-      sourceUrl: httpUrl(body.sourceUrl),
+      sourceUrl: sourceLink(body.sourceUrl),
     });
     return reply.code(201).send({
-      id,
-      url: `${requestBaseUrl(req, config)}/t/${id}`,
+      id, writeToken,
+      url: `${config.publicBase}/share/t/${id}`,
     });
   });
 
@@ -98,8 +103,16 @@ export async function apiRoutes(app, { config, storage }) {
   app.put("/api/tracks/:id/cover", { bodyLimit: config.maxCoverBytes }, async (req) => {
     const body = req.body;
     if (!Buffer.isBuffer(body) || !body.length) throw new HttpError(400, "Пустой файл");
-    const type = req.headers["content-type"]?.split(";")[0] || "";
-    const contentType = detectImageType(body, type.startsWith("image/") ? type : "image/jpeg");
+    const options = { limitInputPixels: 16_777_216, failOn: "warning" };
+    let contentType;
+    try {
+      const { format, pages } = await sharp(body, options).metadata();
+      if (!["png", "jpeg", "webp", "gif"].includes(format) || pages > 1) throw new Error();
+      await sharp(body, options).resize(1, 1).toBuffer();
+      contentType = "image/" + format;
+    } catch {
+      throw new HttpError(415, "Некорректная обложка");
+    }
     const meta = await storage.saveCover(req.params.id, body, contentType);
     if (!meta) throw new HttpError(404, "Трек не найден");
     return { ok: true, bytes: body.length };

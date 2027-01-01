@@ -7,27 +7,6 @@ export function audioInfo(codec) {
   return { mime: "audio/mpeg", ext: "mp3" };
 }
 
-export function detectImageType(input, fallback = "image/jpeg") {
-  const bytes = Buffer.isBuffer(input) ? input : Buffer.from(input);
-  if (bytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) {
-    return "image/png";
-  }
-  if (
-    bytes.length > 12 &&
-    bytes.subarray(0, 4).toString() === "RIFF" &&
-    bytes.subarray(8, 12).toString() === "WEBP"
-  ) {
-    return "image/webp";
-  }
-  if (bytes.subarray(0, 4).toString() === "GIF8") {
-    return "image/gif";
-  }
-  if (bytes.subarray(0, 5).toString() === "<svg ") {
-    return "image/svg+xml";
-  }
-  return fallback;
-}
-
 export function downloadName(meta) {
   const base = [meta.artist, meta.title].filter(Boolean).join(" - ") || "track";
   const safe = base.replace(/[\\/:*?"<>|]+/g, "_").trim() || "track";
@@ -48,4 +27,16 @@ export function formatBytes(value) {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} КБ`;
   const megabytes = bytes / (1024 * 1024);
   return `${megabytes < 10 ? megabytes.toFixed(1) : Math.round(megabytes)} МБ`;
+}
+
+export function sourceLink(value) {
+  try {
+    const url = new URL(String(value || ""));
+    return url.protocol === "https:" && !url.username && !url.password && !url.port
+      && /^music\.yandex\.(ru|by|kz|uz|com)$/.test(url.hostname)
+      ? url.toString()
+      : "";
+  } catch {
+    return "";
+  }
 }

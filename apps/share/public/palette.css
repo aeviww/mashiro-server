@@ -1,0 +1,14 @@
+:root {
+  --mashiro-page: #0c0b0e;
+  --mashiro-panel: #19171c;
+  --mashiro-control: #29252c;
+  --mashiro-hover: #473642;
+  --mashiro-accent: #ffa8cf;
+  --mashiro-muted: #bbb7c0;
+  --mashiro-subtle: #aaa5af;
+  --mashiro-text: oklch(98.5% 0 0);
+  --mashiro-nav: oklch(87.1% .006 286.286);
+  --mashiro-tabs: #211e24;
+  --mashiro-active: #423c44;
+  --mashiro-glow: radial-gradient(ellipse, #b83b73, #82304588 39%, transparent 70%);
+}

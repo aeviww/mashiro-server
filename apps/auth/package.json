@@ -8,6 +8,7 @@
   "dependencies": {
     "fastify": "^5.12.10",
     "@fastify/cookie": "^11.0.2",
+    "@simplewebauthn/server": "^13.2.2",
     "pg": "^8.23.1"
   },
   "devDependencies": {

@@ -1,3 +1,5 @@
+import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { scheduleCleanup } from "./cleanup.mjs";
 import { loadConfig } from "./config.mjs";
 import { sendHtml } from "./http.mjs";
@@ -26,10 +28,22 @@ export async function share(app, { config = loadConfig() }) {
       return reply.send({ error: status >= 500 ? "internal error" : error.message });
     }
     const message = status >= 500 ? "Что-то пошло не так. Попробуй позже." : error.message;
-    return sendHtml(reply, renderErrorPage(status, message));
+    return sendHtml(reply, () => renderErrorPage(status, message));
   });
 
   app.get("/health", async () => ({ ok: true }));
+  app.get("/ready/share", { exposeHeadRoute: false }, async (req, reply) => {
+    if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.ip)) return reply.code(404).send();
+    const dir = await mkdtemp(join(config.dataDir, "tracks", ".check-"));
+    try {
+      const file = join(dir, "probe");
+      await writeFile(file, "ok");
+      if (await readFile(file, "utf8") !== "ok") return reply.code(503).send();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+    return reply.code(204).send();
+  });
   app.register(apiRoutes, { config, storage });
   app.register(publicRoutes, { config, storage });
 }

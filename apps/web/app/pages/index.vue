@@ -8,11 +8,14 @@ useHead({
 })
 
 const screens = [
-  { title: 'Моя волна', image: '/screenshot_06.png', alt: 'Настройки волны и очередь треков' },
-  { title: 'Тексты песен', image: '/screenshot_01.png', alt: 'Текст песни с подсветкой текущей строки' },
-  { title: 'Статистика', image: '/screenshot_05.png', alt: 'График прослушиваний за неделю' },
+  { title: 'Моя волна', image: 'wave-60', alt: 'Моя волна и компактный плеер' },
+  { title: 'Плейлист', image: 'playlist-68', alt: 'Плейлист в клиенте mashiro' },
+  { title: 'Очередь', image: 'queue-78', alt: 'Очередь воспроизведения' },
 ]
 const current = ref(screens[0])
+// The hidden screenshots wait until the page itself is ready.
+const ready = ref(false)
+onMounted(() => { ready.value = true })
 
 const downloadButton = ref(null)
 const offset = ref({ x: 0, y: 0 })
@@ -91,18 +94,19 @@ onBeforeUnmount(() => {
     </section>
 
     <section class="relative mx-auto mt-[clamp(44px,7vh,82px)] mb-[8vw] w-9/10 max-w-270" aria-label="Интерфейс mashiro">
-      <div aria-hidden="true" class="absolute -top-1/4 -left-[30%] -z-10 h-[115%] w-[160%] -rotate-9 bg-[radial-gradient(ellipse,#b83b73,#82304588_39%,transparent_70%)]"></div>
-      <div class="mb-5 inline-flex w-full rounded-full border border-white/10 bg-[#211e24] p-1 sm:w-auto">
+      <div aria-hidden="true" class="absolute -top-1/4 -left-[30%] -z-10 h-[115%] w-[160%] -rotate-9 [background:var(--mashiro-glow)]"></div>
+      <div class="mb-5 inline-flex w-full rounded-full border border-white/10 bg-(--mashiro-tabs) p-1 sm:w-auto">
         <button v-for="screen in screens" :key="screen.image"
-          class="flex-auto rounded-full px-1 py-2 text-xs text-zinc-300 hover:text-white aria-pressed:bg-[#423c44] aria-pressed:text-white sm:px-5 sm:text-sm"
+          class="flex-auto rounded-full px-1 py-2 text-xs text-zinc-300 hover:text-white aria-pressed:bg-(--mashiro-active) aria-pressed:text-white sm:px-5 sm:text-sm"
           :aria-pressed="current.image === screen.image" @click="current = screen">
           {{ screen.title }}
         </button>
       </div>
       <figure class="grid rounded-[2vw] bg-white/10 p-[clamp(4px,.7vw,10px)] shadow-[0_32px_80px_#0008]">
-        <img v-for="screen in screens" :key="screen.image"
-          :src="screen.image" :alt="screen.alt" :aria-hidden="current.image !== screen.image"
-          class="col-start-1 row-start-1 w-full rounded-[1.4vw] aria-hidden:opacity-0 motion-safe:transition-opacity motion-safe:duration-300">
+        <img v-for="(screen, i) in ready ? screens : screens.slice(0, 1)" :key="screen.image"
+          :src="`/themes/${screen.image}.webp`" :srcset="`/themes/small/${screen.image}.webp 900w, /themes/${screen.image}.webp 1800w`" sizes="(min-width: 1200px) 1080px, 90vw"
+          width="1800" height="1200" :fetchpriority="i ? 'low' : 'high'" :alt="screen.alt" :aria-hidden="current.image !== screen.image"
+          class="col-start-1 row-start-1 h-auto w-full rounded-[1.4vw] aria-hidden:opacity-0 motion-safe:transition-opacity motion-safe:duration-300">
       </figure>
     </section>
 

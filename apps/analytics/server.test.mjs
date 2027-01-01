@@ -83,3 +83,19 @@ test("limits individual addresses and resets the bucket after a minute", async (
   advance();
   assert.equal(await post(event), 204);
 });
+
+test("health, preflight and unsupported methods never send events", async t => {
+  const app = createAnalytics({ token: "phc_test", send: async () => assert.fail("unexpected event") });
+  t.after(() => app.close());
+  for (const method of ["GET", "HEAD"]) {
+    assert.equal((await app.inject({ method, url: "/health" })).statusCode, 204);
+  }
+  for (const method of ["GET", "HEAD", "DELETE", "PATCH", "PUT"]) {
+    const response = await app.inject({ method, url: "/events" });
+    assert.equal(response.statusCode, 405);
+  }
+  const headers = { origin: "http://127.0.0.1:9000", "access-control-request-method": "POST" };
+  const response = await app.inject({ method: "OPTIONS", url: "/events", headers });
+  assert.equal(response.statusCode, 204);
+  assert.equal(response.headers["access-control-allow-methods"], "POST");
+});

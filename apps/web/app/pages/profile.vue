@@ -1,47 +1,91 @@
 <script setup>
-useHead({ title: 'Профиль - mashiro' })
-const { data, error, refresh, clear } = useSession()
-const leaving = ref(false)
-const logoutFailed = ref(false)
+import NameEditor from '../components/profile/NameEditor.vue'
 
-async function logout() {
-  leaving.value = true
+useHead({ title: 'Мой профиль · mashiro' })
+const { data, error, refresh } = useProfile()
+const eyes = { self: 'Вижу я', friend: 'Друзья', none: 'Все' }
+const as = ref('self')
+const preview = ref(null)
+const hidden = ref(false)
+const copied = ref(false)
+const own = computed(() => {
+  if (!data.value) return null
+  const { page, settings } = data.value
+  return { ...page, name: settings.displayName || '@' + settings.handle }
+})
+const user = computed(() => as.value === 'self' ? own.value : preview.value)
+
+async function look(next) {
+  as.value = next
+  hidden.value = false
+  preview.value = null
+  if (next === 'self') return
   try {
-    await $fetch('/auth/logout', { method: 'POST' })
-    clear()
-    await refresh()
-    await navigateTo('/')
+    const page = await $fetch('/auth/users/' + data.value.settings.handle, { query: { as: next }, retry: 0 })
+    if (as.value === next) preview.value = page
   } catch {
-    logoutFailed.value = true
-  } finally {
-    leaving.value = false
+    if (as.value === next) hidden.value = true
   }
 }
+
+function renamed(settings) {
+  data.value = { ...data.value, settings }
+  refresh()
+}
+
+async function share() {
+  const link = location.origin + '/u/' + data.value.settings.handle
+  try {
+    await navigator.clipboard.writeText(link)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 2500)
+  } catch { window.prompt('Ссылка на профиль', link) }
+}
+usePolling(() => { if (data.value) refresh() })
 </script>
 
 <template>
-  <main class="container-site py-12">
-    <h1 class="mb-8 text-4xl font-bold tracking-tight">Профиль</h1>
-    <div v-if="error" role="alert">
-      Не удалось загрузить профиль.
-      <button class="text-accent" @click="refresh()">Повторить</button>
-    </div>
-    <p v-else-if="!data" role="status">Загружаем профиль…</p>
-    <p v-else-if="!data.user">Войди в аккаунт, чтобы открыть профиль.</p>
-    <template v-else>
-      <div class="flex items-center gap-5">
-        <UserAvatar :user="data.user" class="size-20 text-3xl" />
-        <div class="min-w-0">
-          <h2 class="text-2xl font-bold wrap-anywhere">{{ data.user.name }}</h2>
-          <p class="text-muted">Вход через {{ data.user.provider === 'yandex' ? 'Яндекс' : 'Discord' }}</p>
+  <main class="pb-24">
+    <div class="container-site">
+      <PageHero v-if="error?.statusCode === 401" title="Твой профиль" lead="Войди, чтобы собрать страницу со своей музыкой. Пока ты сам не решишь иначе, её видишь только ты.">
+        <NuxtLink to="/?login=theme" class="pill-white">Войти</NuxtLink>
+      </PageHero>
+      <PageHero v-else-if="error" title="Профиль не загрузился" lead="Сервис аккаунтов не ответил.">
+        <button class="pill-white" @click="refresh()">Повторить</button>
+      </PageHero>
+      <SocialProfileSkeleton v-else-if="!data" />
+      <template v-else>
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-3 pt-6">
+          <div class="tabs" role="group" aria-label="Чьими глазами смотреть на страницу">
+            <button v-for="(label, key) in eyes" :key="key" class="tab" :aria-pressed="as === key" @click="look(key)">{{ label }}</button>
+          </div>
+          <p class="flex items-center gap-2 text-sm text-muted">
+            <Icon :name="visibilities[data.settings.visibility].icon" size="16" />
+            {{ visibilities[data.settings.visibility].title }} профиль
+          </p>
         </div>
-      </div>
-      <p class="my-8 text-muted">Профиль ещё в разработке.</p>
-      <button class="flex items-center gap-2 rounded-full bg-control px-5 py-3 hover:bg-hover"
-        :disabled="leaving" @click="logout">
-        <Icon name="tabler:logout" /> Выйти из аккаунта
-      </button>
-      <p v-if="logoutFailed" class="mt-4 text-accent" role="alert">Не удалось выйти. Попробуй ещё раз.</p>
-    </template>
+        <Transition name="swap" mode="out-in">
+        <PageHero v-if="hidden" title="Страница не найдена" lead="Так её видят остальные: профиль приватный, и о том, что он есть, сайт не сообщает.">
+          <NuxtLink to="/settings#privacy" class="pill-quiet">Изменить доступ</NuxtLink>
+        </PageHero>
+        <div v-else-if="user" :key="as"><SocialProfileView :user="user" own>
+          <template v-if="as === 'self'" #title>
+            <NameEditor :name="data.settings.displayName || ''" :handle="data.settings.handle" @saved="renamed" />
+          </template>
+          <template v-if="as === 'self'">
+            <NuxtLink to="/settings" class="pill-white"><Icon name="tabler:adjustments-horizontal" size="19" /> Настроить</NuxtLink>
+            <NuxtLink v-if="!data.apps.length" to="/settings?connect=app#devices" class="pill-quiet">
+              <Icon name="tabler:device-desktop" size="18" /> Связать приложение
+            </NuxtLink>
+            <NuxtLink to="/friends" class="pill-quiet"><Icon name="tabler:users" size="18" /> Друзья</NuxtLink>
+            <button v-if="data.settings.visibility !== 'private'" class="pill-quiet" @click="share">
+              <Icon :name="copied ? 'tabler:check' : 'tabler:link'" size="18" /> {{ copied ? 'Скопировано' : 'Ссылка' }}
+            </button>
+          </template>
+        </SocialProfileView></div>
+        <SocialProfileSkeleton v-else />
+        </Transition>
+      </template>
+    </div>
   </main>
 </template>

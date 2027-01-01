@@ -6,7 +6,7 @@ services:
       - "8787:8787"
     environment:
       SHARE_TOKEN: ${SHARE_TOKEN:-}
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://share.aevi.lol}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://themashiro.cv}
       DATA_DIR: /app/data
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-80}
       TRUST_PROXY: ${TRUST_PROXY:-0}

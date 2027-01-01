@@ -1,6 +1,14 @@
 <script setup>
+import { footerContent } from '../../../share/src/pages/footer.mjs'
+import { dotWord } from '~/lib/dots'
+
 const { public: { commit } } = useRuntimeConfig()
+const word = ref()
+let stop
+onMounted(() => { stop = dotWord(word.value) })
+onBeforeUnmount(() => stop?.())
 </script>
+
 <template>
   <footer class="container-site space-y-5 border-t border-white/15 pt-7 pb-9 text-sm text-subtle [&_a:hover]:text-accent">
     <div class="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
@@ -29,3 +37,8 @@ const { public: { commit } } = useRuntimeConfig()
     </div>
   </footer>
 </template>
+
+<style scoped>
+/* The height is known before the font is, so the page does not jump. */
+.word { aspect-ratio: 4.4; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+</style>
