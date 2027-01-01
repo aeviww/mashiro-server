@@ -133,3 +133,28 @@ CREATE TABLE IF NOT EXISTS mashiro_auth.admins (
   account_id integer PRIMARY KEY REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE mashiro_auth.profiles ADD COLUMN IF NOT EXISTS invites_paused_until timestamptz;
+ALTER TABLE mashiro_auth.app_tokens ADD COLUMN IF NOT EXISTS invite_key text;
+CREATE INDEX IF NOT EXISTS app_token_invite_key ON mashiro_auth.app_tokens(account_id, invite_key)
+  WHERE invite_key IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS mashiro_auth.room_invites (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  sender_id integer NOT NULL REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
+  token_hash text NOT NULL REFERENCES mashiro_auth.app_tokens(token_hash) ON DELETE CASCADE,
+  sealed text NOT NULL,
+  expires_at timestamptz NOT NULL DEFAULT now() + interval '10 minutes',
+  PRIMARY KEY (sender_id, token_hash)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS room_invite_id ON mashiro_auth.room_invites(id);
+CREATE INDEX IF NOT EXISTS room_invite_device ON mashiro_auth.room_invites(token_hash);
+CREATE INDEX IF NOT EXISTS room_invite_expiry ON mashiro_auth.room_invites(expires_at);
+
+CREATE TABLE IF NOT EXISTS mashiro_auth.invite_mutes (
+  account_id integer NOT NULL REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
+  sender_id integer NOT NULL REFERENCES mashiro_auth.accounts(id) ON DELETE CASCADE,
+  until timestamptz,
+  PRIMARY KEY (account_id, sender_id)
+);
+CREATE INDEX IF NOT EXISTS invite_mute_sender ON mashiro_auth.invite_mutes(sender_id);

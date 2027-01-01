@@ -61,10 +61,10 @@ export function visible(profile, relation, kind) {
   return profile.visibility === "public" && level === "public";
 }
 
-const cardColumns = `profile.*, identity.avatar_url, coalesce(identity.name, account.name) AS account_name,
+export const cardColumns = `profile.*, identity.avatar_url, coalesce(identity.name, account.name) AS account_name,
   profile.seen_at > now() - ${presence} AS is_online,
   profile.track_until > now() AS is_listening`;
-const cardSource = `mashiro_auth.profiles profile
+export const cardSource = `mashiro_auth.profiles profile
   JOIN mashiro_auth.accounts account ON account.id = profile.account_id
   LEFT JOIN LATERAL (
     SELECT name, avatar_url FROM mashiro_auth.accounts
@@ -72,7 +72,7 @@ const cardSource = `mashiro_auth.profiles profile
     ORDER BY (id = account.primary_identity_id) DESC NULLS LAST, id LIMIT 1
   ) identity ON true`;
 
-function card(row, relation) {
+export function card(row, relation) {
   const result = { handle: row.handle, name: row.display_name || "@" + row.handle,
     avatarUrl: row.show_avatar ? row.avatar_url : null };
   if (visible(row, relation, "online")) {
@@ -206,6 +206,7 @@ export async function expire(db) {
   await db.query("DELETE FROM mashiro_auth.plays WHERE played_at < now() - interval '90 days'");
   await db.query("DELETE FROM mashiro_auth.listening_days WHERE day < now() - interval '1 year'");
   await db.query("DELETE FROM mashiro_auth.app_tokens WHERE used_at < now() - interval '90 days'");
+  await db.query("DELETE FROM mashiro_auth.invite_mutes WHERE until <= now()");
   await db.query("UPDATE mashiro_auth.profiles SET seen_at = NULL WHERE seen_at < now() - interval '30 days'");
   await db.query("UPDATE mashiro_auth.profiles SET track = NULL, track_until = NULL WHERE track_until < now()");
 }

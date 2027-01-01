@@ -1,4 +1,3 @@
-import { createCountLimiter } from "../../share/src/rateLimit.mjs";
 import { accountFor, transaction } from "../db/sessions.mjs";
 import { collected, ensureProfile, kinds, ownCard, record, saveSettings, settings } from "../db/social.mjs";
 import { hash, randomToken } from "../tokens.mjs";
@@ -17,9 +16,7 @@ function trackOf(value) {
     albumId: /^\d{1,20}$/.test(value.albumId) ? value.albumId : null };
 }
 
-export async function appRoutes(app, { db, send, pass }) {
-  const limiter = createCountLimiter({ max: 60, windowMs: 60000 });
-
+export async function appRoutes(app, { db, send, pass, authorized }) {
   app.get("/auth/track-cover/:id", async (req, reply) => {
     const { id } = req.params;
     if (!/^\d{1,20}$/.test(id)) return reply.code(404).send();
@@ -83,19 +80,6 @@ export async function appRoutes(app, { db, send, pass }) {
     if (!profile) return reply.code(410).send();
     return { token, handle: profile.handle, ...await answer(profile) };
   });
-
-  function authorized(action) {
-    return async (req, reply) => {
-      const token = /^Bearer ([\w-]{43})$/.exec(req.headers.authorization)?.[1];
-      if (!token) return reply.code(401).send();
-      const { rows: [row] } = await db.query(`UPDATE mashiro_auth.app_tokens SET used_at = now()
-        WHERE token_hash = $1 RETURNING account_id`, [hash(token)]);
-      if (!row) return reply.code(401).send();
-      const allowed = limiter.take(row.account_id);
-      if (!allowed.ok) return reply.header("Retry-After", allowed.retryAfter).code(429).send();
-      return action(req, reply, row.account_id, hash(token));
-    };
-  }
 
   // The app can only start or stop collecting. Who sees the result is chosen on the site.
   app.post("/auth/app/collect", authorized(async (req, reply, accountId) => {

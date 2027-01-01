@@ -2,6 +2,8 @@ import { clientIp, createCountLimiter } from "../share/src/rateLimit.mjs";
 import { accountRoutes } from "./routes/accounts.mjs";
 import { desktopRoutes } from "./routes/desktop.mjs";
 import { appRoutes } from "./routes/app.mjs";
+import { appAuthorization } from "./routes/authorized.mjs";
+import { inviteRoutes } from "./routes/invites.mjs";
 import { socialRoutes } from "./routes/social.mjs";
 import { expire } from "./db/social.mjs";
 import { passes } from "./pass.mjs";
@@ -60,7 +62,7 @@ export function createAuth({ db, env = process.env, send = fetch }) {
   let minutes = 0;
   const cleanup = setInterval(async () => {
     try {
-      for (const table of ["attempts", "sessions", "challenges"]) {
+      for (const table of ["attempts", "sessions", "challenges", "room_invites"]) {
         await db.query(`DELETE FROM mashiro_auth.${table} WHERE expires_at <= now()`);
       }
       if (minutes++ % 60 === 0) await expire(db);
@@ -77,7 +79,9 @@ export function createAuth({ db, env = process.env, send = fetch }) {
   app.register(accountRoutes, options);
   app.register(passkeyRoutes, options);
   app.register(desktopRoutes, { ...options, send });
-  app.register(appRoutes, { db, send, pass });
+  const authorized = appAuthorization(db);
+  app.register(appRoutes, { db, send, pass, authorized });
+  app.register(inviteRoutes, { db, authorized });
   // The relay operator copies this into MASHIRO_SITE_KEY.
   app.get("/auth/together-key", async (_, reply) => pass ? { key: pass.publicKey } : reply.code(404).send());
   app.register(socialRoutes, options);
