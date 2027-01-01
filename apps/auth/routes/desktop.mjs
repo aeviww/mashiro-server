@@ -74,13 +74,16 @@ export async function desktopRoutes(app, { db, cookies, send }) {
           WHERE token_hash = $1 AND used_at >= now() - interval '90 days' RETURNING account_id`, [appTokenHash]);
         return device ? issueSession(client, device.account_id, req, "desktop", appTokenHash) : null;
       }
-      return loginProfile(client, item.profile, req, "desktop");
+      const session = await loginProfile(client, item.profile, req, "desktop");
+      return { session };
     });
     if (token === undefined) return reply.code(202).send({ pending: true });
     reply.clearCookie("desktop", cookies);
     if (!token) return reply.code(410).send();
-    if (typeof token === "string") reply.setCookie("session", token, { ...cookies, maxAge: sessionLifetime });
-    return { pending: false };
+    if (token === true) return { pending: false };
+    const session = typeof token === "string" ? token : token.session;
+    reply.setCookie("session", session, { ...cookies, maxAge: sessionLifetime });
+    return { pending: false, ...(typeof token === "object" && { offerLink: true }) };
   });
 
   app.delete("/auth/desktop", async (req, reply) => {

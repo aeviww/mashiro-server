@@ -4,7 +4,7 @@ import { date } from './format.js'
 const props = defineProps({ apps: { type: Array, required: true }, busy: Boolean, refresh: { type: Function, required: true } })
 defineEmits(['disconnect'])
 const { data } = useSession()
-const { message, busy: connecting, code, desktopLink, desktopAvailable, desktopSite, login, reset } = useSignIn({
+const { message, busy: connecting, code, desktopLink, desktopAvailable, desktopSite, login, reset, linked } = useSignIn({
   refresh: () => props.refresh(),
 })
 </script>
@@ -28,8 +28,8 @@ const { message, busy: connecting, code, desktopLink, desktopAvailable, desktopS
         <button type="button" class="pill-quiet" @click="reset">Отменить</button>
       </template>
       <p v-else-if="connecting" role="status">Готовим код…</p>
-      <button v-else-if="desktopAvailable" type="button" class="pill-white" :disabled="busy" @click="login('link')">Связать приложение и сайт</button>
-      <a v-else :href="desktopSite + '/settings?connect=app#devices'" class="pill-quiet">Открыть страницу привязки</a>
+      <button v-else-if="desktopAvailable && !linked" type="button" class="pill-white" :disabled="busy" @click="login('link')">Связать приложение и сайт</button>
+      <a v-else-if="!linked" :href="desktopSite + '/settings?connect=app#devices'" class="pill-quiet">Открыть страницу привязки</a>
     </div>
     <p v-if="message" class="hint mt-3" role="status">{{ message }}</p>
   </section>

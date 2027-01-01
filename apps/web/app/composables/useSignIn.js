@@ -8,6 +8,8 @@ export function useSignIn({ refresh, close }) {
   const code = ref('')
   const desktopLink = ref('')
   const desktopAvailable = ref(false)
+  const offerLink = ref(false)
+  const linked = ref(false)
   // The app knows two addresses. A site started on another local port still leads to the local one.
   const desktopSite = ref(desktopOrigin)
   const desktopSignInUrl = computed(() => desktopSite.value + '/?login=app')
@@ -23,6 +25,12 @@ export function useSignIn({ refresh, close }) {
     message.value = ''
   }
 
+  function clearOffer() {
+    reset()
+    offerLink.value = false
+    linked.value = false
+  }
+
   async function desktopLogin(signal, link) {
     const { ticket } = await $fetch('/auth/desktop/start', { method: 'POST', body: { link }, signal })
     if (typeof ticket !== 'string' || !/^[\w-]{43}$/.test(ticket)) {
@@ -34,14 +42,20 @@ export function useSignIn({ refresh, close }) {
     desktopLink.value = `mashiro://${link ? 'connect' : 'login'}/${site}/${ticket}`
     const timeout = AbortSignal.timeout(120000)
     const pollSignal = AbortSignal.any([signal, timeout])
+    let finished = false
+    let delay = 300
     try {
       while (!pollSignal.aborted) {
         const result = await $fetch('/auth/desktop/finish', {
           method: 'POST', body: { ticket }, signal: pollSignal, retry: 0,
         })
-        if (result?.pending === false) return true
+        if (result?.pending === false) {
+          finished = true
+          return result
+        }
         if (result?.pending !== true) throw new Error('Invalid desktop login response')
-        await new Promise(resolve => setTimeout(resolve, 1000))
+        await new Promise(resolve => setTimeout(resolve, delay))
+        delay = 650
       }
       pollSignal.throwIfAborted()
     } catch (error) {
@@ -52,7 +66,7 @@ export function useSignIn({ refresh, close }) {
     } finally {
       code.value = ''
       desktopLink.value = ''
-      await $fetch('/auth/desktop', { method: 'DELETE', body: { ticket }, retry: 0 }).catch(() => {})
+      if (!finished) void $fetch('/auth/desktop', { method: 'DELETE', body: { ticket }, retry: 0 }).catch(() => {})
     }
   }
 
@@ -64,18 +78,25 @@ export function useSignIn({ refresh, close }) {
     message.value = ''
     controller = new AbortController()
     try {
+      let result
       if (desktop) {
-        if (!await desktopLogin(controller.signal, link)) return
+        result = await desktopLogin(controller.signal, link)
+        if (!result) return
       } else {
         await usePasskey('login')
       }
       await refresh()
       if (link) {
+        linked.value = true
         message.value = 'Приложение привязано.'
         return
       }
+      if (result?.offerLink || route.query.connect === 'app') {
+        offerLink.value = true
+        return
+      }
       close()
-      await navigateTo(route.query.connect === 'app' ? '/settings?connect=app#devices' : '/profile')
+      await navigateTo('/profile')
     } catch {
       if (!controller.signal.aborted) {
         message.value = link ? 'Не удалось привязать приложение. Попробуй ещё раз.' : desktop
@@ -88,5 +109,5 @@ export function useSignIn({ refresh, close }) {
   }
 
   onBeforeUnmount(reset)
-  return { message, busy, code, desktopLink, desktopAvailable, desktopSite, desktopSignInUrl, login, reset }
+  return { message, busy, code, desktopLink, desktopAvailable, desktopSite, desktopSignInUrl, offerLink, linked, login, reset, clearOffer }
 }

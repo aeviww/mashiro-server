@@ -64,6 +64,6 @@ export async function loginRoutes(app, { db, origin, providers, cookies, send })
     }
     const session = await transaction(db, client => loginProfile(client, profile, req));
     reply.setCookie("session", session, { ...cookies, maxAge: sessionLifetime });
-    return reply.redirect(origin + (connect ? "/settings?connect=app#devices" : "/"));
+    return reply.redirect(origin + (connect ? "/?connect=app" : "/"));
   });
 }

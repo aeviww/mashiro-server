@@ -47,6 +47,10 @@ test('catalog download retains the sidebar, search, player and corners', () => {
     corners: { play: 6 },
   }
   assert.deepEqual(JSON.parse(themeText({ palette, design, playerHeight: 60 })).design, design)
+  const bubble = { layout: { sidebar: { mode: 'icons' }, player: { volume: { display: 'both', read_only_percent: true } } } }
+  const exported = parseTheme(themeText({ palette, design: bubble, playerHeight: 68 }))
+  assert.equal(exported.playerHeight, 68)
+  assert.deepEqual(exported.design, bubble)
 })
 
 test('image data and animation settings survive importing a native file', () => {

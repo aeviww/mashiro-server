@@ -13,13 +13,23 @@ const props = defineProps({
 
 const dialog = ref()
 const route = useRoute()
-const { message, busy, code, desktopLink, desktopAvailable, desktopSite, desktopSignInUrl, login, reset } = useSignIn({
+const { message, busy, code, desktopLink, desktopAvailable, desktopSite, desktopSignInUrl, offerLink, linked, login, reset, clearOffer } = useSignIn({
   refresh: () => props.refresh(),
   close: () => dialog.value.close(),
 })
 
 function open() {
-  dialog.value.showModal()
+  if (!dialog.value.open) dialog.value.showModal()
+}
+
+function closed() {
+  clearOffer()
+  if (route.query.connect === 'app' || route.query.login === 'app') {
+    const query = { ...route.query }
+    delete query.connect
+    if (query.login === 'app') delete query.login
+    navigateTo({ query, hash: route.hash }, { replace: true })
+  }
 }
 
 defineExpose({ open })
@@ -37,14 +47,16 @@ onMounted(() => {
       navigateTo('/', { replace: true })
     }
   }, { immediate: true })
-  watch(() => route.query.connect === 'app' && !!props.data && !props.data.user, connect => {
-    if (connect && !dialog.value.open) open()
+  watch([() => route.query.connect, () => props.data], ([connect, session]) => {
+    if (connect !== 'app' || !session) return
+    if (session.user) offerLink.value = true
+    open()
   }, { immediate: true })
 })
 </script>
 
 <template>
-  <dialog ref="dialog" class="sign-in" aria-labelledby="account-title" @close="reset" @click.self="dialog.close()">
+  <dialog ref="dialog" class="sign-in" aria-labelledby="account-title" @close="closed" @click.self="dialog.close()">
     <div class="sign-in-layout">
       <SignInArtwork />
 
@@ -52,15 +64,15 @@ onMounted(() => {
         <button type="button" class="sign-in-close" aria-label="Закрыть" @click="dialog.close()">
           <Icon name="tabler:x" size="21" />
         </button>
-        <h2 id="account-title">{{ code ? 'Подтверди вход' : 'Вход в mashiro' }}</h2>
-        <p v-if="message" role="alert" class="sign-in-error">{{ message }}</p>
+        <h2 id="account-title">{{ offerLink ? 'Привязка приложения' : code ? 'Подтверди вход' : 'Вход в mashiro' }}</h2>
+        <p v-if="message && !linked" role="alert" class="sign-in-error">{{ message }}</p>
         <template v-if="error">
           <p class="sign-in-description">Сервис входа пока недоступен.</p>
           <button type="button" class="sign-in-primary" @click="refresh()">Повторить</button>
         </template>
         <p v-else-if="!data" class="sign-in-description" role="status">Проверяем вход…</p>
         <template v-else-if="code">
-          <p class="sign-in-description">Открой mashiro по ссылке, сверь код и подтверди вход.</p>
+          <p class="sign-in-description">Открой mashiro, сверь код и {{ offerLink ? 'подтверди привязку' : 'подтверди вход' }}.</p>
           <div class="sign-in-code" role="status" aria-label="Код подтверждения">
             <code>{{ code }}</code>
           </div>
@@ -73,6 +85,16 @@ onMounted(() => {
           <button type="button" class="sign-in-cancel" @click="reset">Отменить</button>
         </template>
         <p v-else-if="busy" class="sign-in-description" role="status">Ждём подтверждения…</p>
+        <template v-else-if="offerLink && data.user">
+          <p v-if="linked" class="sign-in-description" role="status">Приложение привязано.</p>
+          <p v-else class="sign-in-description">Свяжи приложение с профилем {{ data.user.name }}, чтобы входить через mashiro.</p>
+          <button v-if="!linked && desktopAvailable" type="button" class="sign-in-primary" @click="login('link')">
+            <Icon name="tabler:device-desktop" size="21" aria-hidden="true" />
+            Привязать приложение
+          </button>
+          <a v-else-if="!linked" :href="desktopSite + '/?connect=app'" class="sign-in-primary">Открыть страницу привязки</a>
+          <NuxtLink class="sign-in-option" to="/profile" @click="dialog.close()">{{ linked ? 'Мой профиль' : 'Перейти в профиль' }}</NuxtLink>
+        </template>
         <template v-else>
           <template v-if="desktopAvailable">
             <p class="sign-in-description">Если ты уже вошёл в Яндекс в приложении, подтверди вход там.</p>

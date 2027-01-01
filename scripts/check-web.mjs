@@ -70,16 +70,18 @@ try {
   await start("apps/core/server.mjs", ports.API_PORT, "/api/health");
   await start(process.env.CHECK_WEB_BUILD || "apps/web/.output/server/index.mjs", port, "/api/health");
 
-  const [theme] = await (await call("/api/v1/themes", 200)).json();
+  const themes = await (await call("/api/v1/themes", 200)).json();
+  const [theme] = themes;
+  const bubble = themes.find(item => item.id === "bubble");
+  assert.equal(bubble.design.layout.sidebar.mode, "icons");
+  assert.equal(bubble.design.layout.player.volume.read_only_percent, true);
   for (const path of ["/", "/updates", "/updates?branch=v2", "/status", "/api/releases", "/api/status?period=7d", "/privacy", "/terms", "/addons", "/profile", "/settings", "/friends", "/u/somebody", "/theme", "/theme/create",
-    "/admin", "/theme/docs", "/theme/" + theme.id, "/api/v1/addons", "/share", "/share/"]) {
+    "/admin", "/theme/docs", "/theme/" + theme.id, "/theme/bubble", "/api/v1/addons", "/share", "/share/"]) {
     await call(path, 200);
   }
   await call("/theme/unknown-test-item", 404);
   for (const id of ["snow", "orbit", "rain", "petals", "fireflies"]) {
-    const art = await call("/themes/art-" + id + ".webp?v=2", 200);
-    assert.match(art.headers.get("content-type"), /^image\/webp/);
-    await art.arrayBuffer();
+    await call("/themes/art-" + id + ".webp?v=2", 404);
   }
   const post = { method: "POST", headers: { origin } };
   const draft = { name: "Fixture", description: "Test", volumeDisplay: "both", palette: { ...theme.palette, background: [1, 2, 3] } };
@@ -94,6 +96,7 @@ try {
   await call("/auth/desktop/approve", 204, approve);
   await call("/auth/desktop/approve", 410, approve);
   const signedIn = await call("/auth/desktop/finish", 200, finish);
+  assert.deepEqual(await signedIn.json(), { pending: false, offerLink: true });
   const session = readCookie(signedIn, "session");
   const headers = { origin, cookie: session };
   const profile = await call("/auth/session", 200, { headers });
@@ -118,9 +121,11 @@ try {
     method: "POST", headers: { authorization: "OAuth second" },
     body: { ...throughAppTicket, appToken: paired.token },
   });
-  const throughAppSession = readCookie(await call("/auth/desktop/finish", 200, {
+  const linkedLogin = await call("/auth/desktop/finish", 200, {
     method: "POST", headers: { origin, cookie: throughAppCookie }, body: throughAppTicket,
-  }), "session");
+  });
+  assert.deepEqual(await linkedLogin.json(), { pending: false });
+  const throughAppSession = readCookie(linkedLogin, "session");
   const throughAppProfile = await call("/auth/profile", 200, { headers: { cookie: throughAppSession } });
   assert.equal((await throughAppProfile.json()).settings.handle, social.settings.handle);
   const { apps: [linkedApp] } = await (await call("/auth/profile", 200, { headers })).json();

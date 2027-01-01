@@ -109,28 +109,18 @@ export function themeText({ name, description, author, accent, palette, volumeDi
   const colors = Object.fromEntries(Object.keys(labels).map(key => [key, hex(palette[key])]))
   const volume = volumeDisplay ? { display: volumeDisplay, percent: volumeDisplay === 'percent' } : undefined
   const design = preset ?? (volume || playerHeight ? { layout: { player: { height: playerHeight, volume } } } : undefined)
-  return JSON.stringify({ name, description, author, accent, palette: colors, design, images }, null, 2)
-}
-
-export function builtinWallpaper(id) {
-  return ['snow', 'orbit', 'petals', 'fireflies', 'rain'].includes(id)
-    ? '/themes/art-' + id + '.webp?v=2'
-    : null
+  const height = preset && !preset.layout?.player?.height ? playerHeight : undefined
+  return JSON.stringify({ name, description, author, accent, palette: colors, playerHeight: height, design, images }, null, 2)
 }
 
 export async function downloadTheme(theme) {
   let payload = theme
-  const wallpaper = !theme.authorKey && builtinWallpaper(theme.id)
   try {
     if (theme.bundleHash) {
       const response = await fetch('/api/v1/themes/' + encodeURIComponent(theme.id) + '/bundle')
       if (!response.ok) throw new Error()
       const { design, images } = await response.json()
       payload = { ...theme, design, images: parseImages(images) }
-    } else if (wallpaper) {
-      const response = await fetch(wallpaper)
-      if (!response.ok) throw new Error()
-      payload = { ...theme, images: { wallpaper: await readImage(await response.blob()) } }
     }
   } catch {
     window.alert('Не удалось получить картинки темы. Повторите скачивание.')
