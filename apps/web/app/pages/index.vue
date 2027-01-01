@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
       </div>
       <figure class="grid rounded-[2vw] bg-white/10 p-[clamp(4px,.7vw,10px)] shadow-[0_32px_80px_#0008]">
         <img v-for="(screen, i) in ready ? screens : screens.slice(0, 1)" :key="screen.image"
-          :src="`/themes/${screen.image}.webp`" :srcset="`/themes/small/${screen.image}.webp 900w, /themes/${screen.image}.webp 1800w`" sizes="(min-width: 1200px) 1080px, 90vw"
+          :src="`/themes/${screen.image}.webp?v=2`" :srcset="`/themes/small/${screen.image}.webp?v=2 900w, /themes/${screen.image}.webp?v=2 1800w`" sizes="(min-width: 1200px) 1080px, 90vw"
           width="1800" height="1200" :fetchpriority="i ? 'low' : 'high'" :alt="screen.alt" :aria-hidden="current.image !== screen.image"
           class="col-start-1 row-start-1 h-auto w-full rounded-[1.4vw] aria-hidden:opacity-0 motion-safe:transition-opacity motion-safe:duration-300">
       </figure>
