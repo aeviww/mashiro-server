@@ -170,3 +170,13 @@ test("requests are validated and limited", async () => {
     headers: { authorization: "Bearer " + host.token, origin: "http://127.0.0.1:3000" }, payload: {} });
   assert.equal(browser.statusCode, 403);
 });
+
+test("friends and invites stay closed without a token", async () => {
+  const person = await device(190);
+  for (const path of ["friends", "invites"]) {
+    for (const method of ["GET", "HEAD"]) {
+      assert.equal((await person.call(method, path)).statusCode, 200);
+      assert.equal((await app.inject({ method, url: "/auth/app/" + path })).statusCode, 401);
+    }
+  }
+});
