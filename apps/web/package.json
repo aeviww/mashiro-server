@@ -12,7 +12,8 @@
   },
   "private": true,
   "scripts": {
-    "dev": "nuxt dev --host 127.0.0.1"
+    "dev": "nuxt dev --host 127.0.0.1",
+    "build": "nuxt build"
   },
   "type": "module",
   "devDependencies": {
