@@ -2,7 +2,7 @@
 useHead({ title: 'Статус сервисов · mashiro' })
 const { local, testing, test } = useServiceTest()
 const period = ref('24h')
-const { data, error, refresh, status } = await useFetch('/api/status', { query: { period }, retry: 0 })
+const { data, error, refresh, status } = await useFetch('/site/status', { query: { period }, retry: 0 })
 const details = {
   auth: ['Вход в аккаунт','user-circle','Проверяем доступ к таблице сессий в PostgreSQL.','Может не работать вход на сайт и подтверждение через клиент.'],
   themes: ['Каталог тем','palette','Проверяем, что каталог отдаёт темы с названиями и палитрами.','Скачивание тем может быть недоступно. Установленные темы останутся в клиенте.'],

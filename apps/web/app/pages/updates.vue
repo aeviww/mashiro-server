@@ -2,7 +2,7 @@
 import { releaseNotes } from '~/lib/releaseNotes.mjs'
 
 const route = useRoute()
-const { data, error, refresh, status } = await useFetch('/api/releases', { retry: 0 })
+const { data, error, refresh, status } = await useFetch('/site/releases', { retry: 0 })
 const branch = computed(() => route.query.branch === 'v2' ? 'v2' : 'noweb')
 const versions = computed(() => data.value?.items?.filter(v => v.branch === branch.value) || [])
 const release = computed(() => versions.value.find(v => v.tag === route.query.version) || versions.value[0])
@@ -46,7 +46,7 @@ onUnmounted(() => clearTimeout(retry))
     <div v-if="error || data?.stale || !release" class="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-panel p-5 text-muted" role="status">
       <span v-if="data?.stale && release">GitHub недоступен. Сохранённая копия от {{ date(data.at) }}</span>
       <span v-else-if="error || data?.stale">Не удалось загрузить версии из GitHub.</span>
-      <span v-else-if="!data?.items.length">Получаем список релизов…</span>
+      <span v-else-if="!data?.items?.length">Получаем список релизов…</span>
       <span v-else>В этой ветке пока нет релизов.</span>
       <button class="text-accent" :disabled="status === 'pending'" @click="refresh()">Обновить</button>
       <a class="text-accent" href="https://github.com/aeviww/yandex-music-client/releases">Релизы на GitHub <Icon name="tabler:arrow-up-right"/></a>

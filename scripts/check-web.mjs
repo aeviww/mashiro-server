@@ -71,7 +71,7 @@ try {
   assert.equal(bubble.design.layout.sidebar.mode, "icons");
   assert.equal(bubble.design.layout.sidebar.gear, false);
   assert.equal(bubble.design.layout.player.volume.read_only_percent, true);
-  for (const path of ["/", "/updates", "/updates?branch=v2", "/status", "/api/releases", "/api/status?period=7d", "/privacy", "/terms", "/addons", "/profile", "/settings", "/friends", "/u/somebody", "/theme", "/theme/create",
+  for (const path of ["/", "/updates", "/updates?branch=v2", "/status", "/site/releases", "/site/status?period=7d", "/privacy", "/terms", "/addons", "/profile", "/settings", "/friends", "/u/somebody", "/theme", "/theme/create",
     "/admin", "/theme/docs", "/theme/" + theme.id, "/theme/bubble", "/api/v1/addons", "/share", "/share/"]) {
     await call(path, 200);
   }

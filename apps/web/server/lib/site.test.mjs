@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import { channel, normalize, releases } from './releases.mjs'
 import { report, probe, minute } from './monitor.mjs'
 import { releaseNotes } from '../../app/lib/releaseNotes.mjs'
@@ -43,4 +44,14 @@ test('incident recovery, interruption, slow response and stale data', () => {
   assert.equal(r.checks[0].passed,2)
   assert.equal(report(rows,168,now+3*minute).checks[0].last,null)
   assert.equal(report([],24).checks[0].total,0)
+})
+
+// The production proxy sends every /api request to the core service, so Nuxt never sees them.
+test('site data is served outside /api', () => {
+  const server = new URL('../', import.meta.url)
+  for (const [page, name] of [['status', 'status'], ['updates', 'releases']]) {
+    assert.equal(existsSync(new URL('api/' + name + '.get.ts', server)), false)
+    assert.ok(existsSync(new URL('routes/site/' + name + '.get.ts', server)))
+    assert.ok(readFileSync(new URL('../app/pages/' + page + '.vue', server), 'utf8').includes("useFetch('/site/" + name + "'"))
+  }
 })
