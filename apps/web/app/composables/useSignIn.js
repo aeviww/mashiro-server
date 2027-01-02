@@ -7,6 +7,7 @@ export function useSignIn({ refresh, close }) {
   const busy = ref(false)
   const code = ref('')
   const desktopLink = ref('')
+  const pairingAccount = ref(null)
   const desktopAvailable = ref(false)
   const offerLink = ref(false)
   const linked = ref(false)
@@ -32,12 +33,13 @@ export function useSignIn({ refresh, close }) {
   }
 
   async function desktopLogin(signal, link) {
-    const { ticket } = await $fetch('/auth/desktop/start', { method: 'POST', body: { link }, signal })
+    const { ticket, account } = await $fetch('/auth/desktop/start', { method: 'POST', body: { link }, signal })
     if (typeof ticket !== 'string' || !/^[\w-]{43}$/.test(ticket)) {
       message.value = 'Сервер не выдал код входа. Повторите попытку позже.'
       return false
     }
     code.value = ticket.slice(0, 6)
+    pairingAccount.value = account ?? null
     const site = location.origin === localDesktopOrigin ? 'local' : 'site'
     desktopLink.value = `mashiro://${link ? 'connect' : 'login'}/${site}/${ticket}`
     const timeout = AbortSignal.timeout(120000)
@@ -66,6 +68,7 @@ export function useSignIn({ refresh, close }) {
     } finally {
       code.value = ''
       desktopLink.value = ''
+      pairingAccount.value = null
       if (!finished) void $fetch('/auth/desktop', { method: 'DELETE', body: { ticket }, retry: 0 }).catch(() => {})
     }
   }
@@ -91,7 +94,7 @@ export function useSignIn({ refresh, close }) {
         message.value = 'Приложение привязано.'
         return
       }
-      if (result?.offerLink || route.query.connect === 'app') {
+      if (route.query.connect === 'app') {
         offerLink.value = true
         return
       }
@@ -109,5 +112,5 @@ export function useSignIn({ refresh, close }) {
   }
 
   onBeforeUnmount(reset)
-  return { message, busy, code, desktopLink, desktopAvailable, desktopSite, desktopSignInUrl, offerLink, linked, login, reset, clearOffer }
+  return { message, busy, code, desktopLink, pairingAccount, desktopAvailable, desktopSite, desktopSignInUrl, offerLink, linked, login, reset, clearOffer }
 }

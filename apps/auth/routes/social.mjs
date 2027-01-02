@@ -36,7 +36,8 @@ export async function socialRoutes(app, { db }) {
     const profile = await ensureProfile(db, user.id);
     const [view, apps] = await Promise.all([
       page(db, profile.handle, user.id),
-      db.query(`SELECT id, device, created_at AS "createdAt", used_at AS "usedAt"
+      db.query(`SELECT id, device, created_at AS "createdAt", used_at AS "usedAt",
+          login_token_hash IS NOT NULL AND used_at >= now() - interval '90 days' AS "canSignIn"
         FROM mashiro_auth.app_tokens WHERE account_id = $1 ORDER BY used_at DESC`, [user.id]),
     ]);
     return { settings: settings(profile), page: { ...view, name: profile.display_name || user.name, avatarUrl: user.avatarUrl },

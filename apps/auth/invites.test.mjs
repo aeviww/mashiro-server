@@ -6,6 +6,7 @@ import test, { after, before } from "node:test";
 import { createAuth } from "./auth.mjs";
 import { connect } from "./db/connect.mjs";
 import { startPostgres } from "./db/local.mjs";
+import { accountFor, issueSession } from "./db/sessions.mjs";
 
 let directory;
 let postgres;
@@ -16,10 +17,7 @@ before(async () => {
   directory = await mkdtemp(join(tmpdir(), "mashiro-invites-"));
   postgres = await startPostgres(directory, 55434);
   db = await connect(postgres.connectionString);
-  app = createAuth({ db, env: {}, send: async (url, { headers }) => {
-    const id = Number(headers.authorization.slice("OAuth ".length));
-    return Response.json({ result: { account: { uid: id, login: "user" + id } } });
-  } });
+  app = createAuth({ db, env: {}, send: async () => assert.fail("unexpected external request") });
 });
 
 after(async () => {
@@ -33,8 +31,13 @@ const sealed = letter => letter.repeat(44) + "." + letter.repeat(80);
 const keyOf = digit => digit.repeat(64);
 
 async function device(id, key) {
+  const accountId = await accountFor(db, { provider: "yandex", id: String(id), name: "user" + id, avatarUrl: null });
+  const session = await issueSession(db, accountId, { headers: {}, cookies: {} }, "fixture");
+  const pairing = await app.inject({ method: "POST", url: "/auth/desktop/start",
+    headers: { origin: "http://127.0.0.1:3000" }, cookies: { session }, payload: { link: true } });
+  assert.equal(pairing.statusCode, 200);
   const response = await app.inject({ method: "POST", url: "/auth/app/connect",
-    headers: { authorization: "OAuth " + id }, payload: { device: "Windows" } });
+    payload: { ticket: pairing.json().ticket, device: "Windows" } });
   assert.equal(response.statusCode, 200);
   const { token, handle } = response.json();
   const call = (method, path, payload) => app.inject({ method, url: "/auth/app/" + path,

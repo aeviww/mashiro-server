@@ -112,7 +112,7 @@ CREATE TABLE IF NOT EXISTS mashiro_auth.friends (
 CREATE UNIQUE INDEX IF NOT EXISTS friends_pair
   ON mashiro_auth.friends (least(requester, recipient), greatest(requester, recipient));
 
--- A token grants device access. Browser sign-in also requires the matching Yandex identity.
+-- Old keys retain app access but only explicitly paired devices can approve browser sign-in.
 CREATE TABLE IF NOT EXISTS mashiro_auth.app_tokens (
   token_hash text PRIMARY KEY,
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -123,6 +123,9 @@ CREATE TABLE IF NOT EXISTS mashiro_auth.app_tokens (
 );
 CREATE INDEX IF NOT EXISTS app_token_account ON mashiro_auth.app_tokens(account_id);
 ALTER TABLE mashiro_auth.app_tokens ADD COLUMN IF NOT EXISTS desktop_subject text;
+ALTER TABLE mashiro_auth.app_tokens ADD COLUMN IF NOT EXISTS login_token_hash text;
+CREATE UNIQUE INDEX IF NOT EXISTS app_browser_login_token ON mashiro_auth.app_tokens(login_token_hash)
+  WHERE login_token_hash IS NOT NULL;
 ALTER TABLE mashiro_auth.sessions ADD COLUMN IF NOT EXISTS app_token_hash text
   REFERENCES mashiro_auth.app_tokens(token_hash) ON DELETE CASCADE;
 CREATE INDEX IF NOT EXISTS session_app_token ON mashiro_auth.sessions(app_token_hash)

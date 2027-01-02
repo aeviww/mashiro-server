@@ -30,9 +30,9 @@ export async function unlinkAccount(db, accountId, identityId) {
   if (!identity) return 404;
   if (!await canRemoveMethod(db, accountId)) return 409;
 
-  // The app proved itself with this Yandex account, so it loses access together with it.
+  // Only legacy app keys depend on Yandex identity; new keys explicitly pair to this site profile.
   if (identity.provider === "yandex") {
-    await db.query("DELETE FROM mashiro_auth.app_tokens WHERE account_id = $1", [accountId]);
+    await db.query("DELETE FROM mashiro_auth.app_tokens WHERE account_id = $1 AND login_token_hash IS NULL", [accountId]);
   }
   if (identity.id === accountId) {
     await db.query(`

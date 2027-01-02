@@ -8,6 +8,7 @@ import { expire } from "./db/social.mjs";
 import { startPostgres } from "./db/local.mjs";
 import { trackCoverUrl } from "./yandex.mjs";
 import { createAuth } from "./auth.mjs";
+import { hash, randomToken } from "./tokens.mjs";
 
 const origin = "http://127.0.0.1:3000";
 let directory;
@@ -101,12 +102,12 @@ function mockLogin(t, extra) {
       DISCORD_CLIENT_ID: "test", DISCORD_CLIENT_SECRET: "test", ...extra,
     },
     send: async (url, init) => {
-      if (init.method === "POST") return Response.json({ access_token: init.body.get("code") });
-      const id = init.headers.authorization.split(" ")[1];
-      if (url.includes("/account/status")) {
-        return Response.json({ result: { account: { uid: Number(id), login: "native" } } });
+      if (init.method === "POST") {
+        assert.ok(["https://oauth.yandex.ru/token", "https://discord.com/api/oauth2/token"].includes(url));
+        return Response.json({ access_token: init.body.get("code") });
       }
-      return Response.json({ id, login: "yandex", username: "discord" });
+      assert.ok(["https://login.yandex.ru/info?format=json", "https://discord.com/api/v10/users/@me"].includes(url));
+      return Response.json({ id: init.headers.authorization.split(" ")[1], login: "yandex", username: "discord" });
     },
   });
   t.after(() => app.close());
@@ -165,18 +166,40 @@ for (const provider of ["discord", "yandex"]) {
   });
 }
 
-test("desktop requires a valid Yandex session, a browser cookie and a single-use ticket", async t => {
+async function pair(app, session, fields = {}) {
+  const start = await app.inject({ method: "POST", url: "/auth/desktop/start",
+    headers: { origin }, cookies: { session }, payload: { link: true } });
+  assert.equal(start.statusCode, 200, start.body);
+  const { ticket } = start.json();
+  const connected = await app.inject({ method: "POST", url: "/auth/app/connect", payload: { ticket, ...fields } });
+  assert.equal(connected.statusCode, 200, connected.body);
+  return connected.json();
+}
+
+async function legacyDevice(handle) {
+  const token = randomToken();
+  await db.query(`INSERT INTO mashiro_auth.app_tokens (token_hash, account_id, device)
+    SELECT $1, account_id, 'Linux' FROM mashiro_auth.profiles WHERE handle = $2`, [hash(token), handle]);
+  return token;
+}
+
+test("desktop login requires a dedicated device key, a browser cookie and a single-use ticket", async t => {
   const { app, request, oauth } = mockLogin(t);
   const primary = await oauth("discord", "desktop-owner");
-  await oauth("yandex", "787", primary);
+  const paired = await pair(app, primary);
   const start = await request("/auth/desktop/start", null, "POST");
   const payload = start.json();
   const finish = { method: "POST", url: "/auth/desktop/finish", headers: { origin }, payload,
     cookies: { desktop: start.cookies[0].value } };
   const approve = { method: "POST", url: "/auth/desktop/approve", payload };
-  assert.equal((await app.inject(approve)).statusCode, 400);
+  assert.equal((await app.inject(approve)).statusCode, 401);
   assert.equal((await app.inject(finish)).statusCode, 202);
-  const headers = { authorization: "OAuth 787" };
+  assert.equal((await app.inject({ ...approve, headers: { authorization: "OAuth old-music-token" } })).statusCode, 401);
+  assert.equal((await app.inject({ ...approve, payload: { ...payload, appToken: paired.token } })).statusCode, 400);
+  assert.equal((await app.inject({ ...approve, headers: { authorization: "Bearer " + paired.token } })).statusCode, 409);
+  assert.notEqual(paired.token, paired.loginToken);
+  const headers = { authorization: "Bearer " + paired.loginToken };
+  assert.equal((await app.inject({ method: "POST", url: "/auth/app/collect", headers, payload: {} })).statusCode, 401);
   assert.equal((await app.inject({ ...approve, headers: { ...headers, origin } })).statusCode, 403);
   assert.equal((await app.inject({ ...approve, headers })).statusCode, 204);
   assert.equal((await app.inject({ ...approve, headers })).statusCode, 410);
@@ -316,59 +339,79 @@ const track = { id: "42", title: "Song", artist: "Band", albumId: "7",
   cover: "https://avatars.yandex.net/get-music-content/1/cover/200x200" };
 const open = { visibility: "public", online: "public", listening: "public", history: "public", stats: "public" };
 
-test("a signed-in site profile can link and revoke an app using a different Yandex account", async t => {
-  const { app, person, web, native } = social(t);
+test("pairing previews an authenticated site profile and consumes its ticket exactly once", async t => {
+  const { app, person, web, native, save } = social(t);
   const site = await person(9061);
-  const music = await person(9062);
-  const old = (await native("/auth/app/connect", "OAuth 9062")).json();
-  assert.equal(old.profile.handle, music.handle);
+  const other = await person(9062);
+  const old = await legacyDevice(site.handle);
+  const foreign = await legacyDevice(other.handle);
+  await save(site, { displayName: "Маша" });
   assert.equal((await web("POST", "/auth/desktop/start", null, { link: true })).statusCode, 401);
   const start = await web("POST", "/auth/desktop/start", site.session, { link: true });
-  const { ticket } = start.json();
+  const { ticket, account } = start.json();
+  assert.deepEqual(account, { handle: site.handle, name: "Маша" });
   const desktop = start.cookies.find(cookie => cookie.name === "desktop").value;
-  const finish = session => app.inject({ method: "POST", url: "/auth/desktop/finish",
-    headers: { origin }, cookies: { desktop, session }, payload: { ticket } });
+  const finish = (session, browser = desktop) => app.inject({ method: "POST", url: "/auth/desktop/finish",
+    headers: { origin }, cookies: { desktop: browser, session }, payload: { ticket } });
   const staleCancel = await app.inject({ method: "DELETE", url: "/auth/desktop",
     headers: { origin }, cookies: { desktop }, payload: { ticket: "b".repeat(43) } });
   assert.equal(staleCancel.headers["set-cookie"], undefined);
   assert.equal((await finish(site.session)).statusCode, 202);
-  assert.equal((await finish(music.session)).statusCode, 410);
-  assert.equal((await native("/auth/desktop/approve", "OAuth 9062", { ticket })).statusCode, 410);
+  assert.equal((await finish(other.session)).statusCode, 410);
+  assert.equal((await finish(site.session, randomToken())).statusCode, 410);
+  const preview = (value = ticket) => native("/auth/app/connect/preview", undefined, { ticket: value });
+  assert.equal((await preview("b".repeat(43))).statusCode, 410);
+  assert.equal((await preview("b".repeat(42) + "\n")).statusCode, 400);
+  assert.deepEqual((await preview()).json(), account);
+  assert.deepEqual((await preview()).json(), account, "preview does not consume the ticket");
+  assert.equal((await web("POST", "/auth/app/connect/preview", site.session, { ticket })).statusCode, 403);
+  assert.equal((await native("/auth/app/connect/preview", "OAuth old-music-token", { ticket })).statusCode, 400);
+  assert.equal((await native("/auth/app/connect", "OAuth old-music-token", { ticket })).statusCode, 400);
+  assert.equal((await native("/auth/app/connect", undefined, { ticket, uid: 42 })).statusCode, 400);
+  assert.equal((await native("/auth/app/connect", undefined, { ticket, yandexToken: "old-music-token" })).statusCode, 400);
+  assert.equal((await native("/auth/desktop/approve", "Bearer " + old, { ticket })).statusCode, 409);
 
-  const approve = () => native("/auth/app/connect", "OAuth 9062", { ticket, previousToken: old.token });
+  const approve = () => native("/auth/app/connect", undefined, { ticket, previousToken: old });
   const results = await Promise.all([approve(), approve()]);
   assert.deepEqual(results.map(result => result.statusCode).sort(), [200, 410]);
   const paired = results.find(result => result.statusCode === 200).json();
   assert.equal(paired.profile.handle, site.handle);
+  assert.equal(paired.profile.name, "Маша");
+  const { rows: [keys] } = await db.query(`SELECT token_hash, login_token_hash, desktop_subject FROM mashiro_auth.app_tokens
+    WHERE token_hash = $1`, [hash(paired.token)]);
+  assert.deepEqual(keys, { token_hash: hash(paired.token), login_token_hash: hash(paired.loginToken), desktop_subject: null });
+  assert.equal((await preview()).statusCode, 410);
   assert.equal((await finish(site.session)).json().pending, false);
   assert.equal((await finish(site.session)).statusCode, 410);
-  assert.equal((await native("/auth/app/collect", "Bearer " + old.token, {})).statusCode, 401);
+  assert.equal((await native("/auth/app/collect", "Bearer " + old, {})).statusCode, 401);
+  assert.equal((await native("/auth/desktop/approve", "Bearer " + paired.loginToken, { ticket })).statusCode, 410);
 
-  async function browserLogin(authorization) {
+  async function browserLogin() {
     const start = await web("POST", "/auth/desktop/start");
-    const desktop = start.cookies.find(cookie => cookie.name === "desktop").value;
+    const browser = start.cookies.find(cookie => cookie.name === "desktop").value;
     const body = start.json();
-    const approve = await native("/auth/desktop/approve", authorization, { ...body, appToken: paired.token });
-    const finish = () => app.inject({ method: "POST", url: "/auth/desktop/finish",
-      headers: { origin }, cookies: { desktop }, payload: body });
-    return { approve, finish };
+    const approve = await native("/auth/desktop/approve", "Bearer " + paired.loginToken, body);
+    const finish = (session) => app.inject({ method: "POST", url: "/auth/desktop/finish",
+      headers: { origin }, cookies: { desktop: browser, session }, payload: body });
+    return { approve, finish, body };
   }
-  const mismatched = await browserLogin("OAuth 9061");
-  assert.equal(mismatched.approve.statusCode, 409);
-  assert.equal((await mismatched.finish()).statusCode, 410);
-  const pairedLogin = await browserLogin("OAuth 9062");
+  const swapped = await browserLogin();
+  assert.equal(swapped.approve.statusCode, 204);
+  assert.equal((await swapped.finish(other.session)).statusCode, 410, "does not replace another authenticated account");
+  assert.equal((await web("POST", "/auth/desktop/start", site.session)).statusCode, 409);
+  const pairedLogin = await browserLogin();
   assert.equal(pairedLogin.approve.statusCode, 204);
   const browserSession = (await pairedLogin.finish()).cookies.find(cookie => cookie.name === "session").value;
   assert.equal((await web("GET", "/auth/profile", browserSession)).json().settings.handle, site.handle);
-  const pendingLogin = await browserLogin("OAuth 9062");
+  const pendingLogin = await browserLogin();
   assert.equal(pendingLogin.approve.statusCode, 204);
 
   const settings = (await web("GET", "/auth/profile", site.session)).json();
   assert.equal(settings.apps.length, 1);
-  assert.equal((await web("GET", "/auth/profile", music.session)).json().apps.length, 0);
+  assert.equal(settings.apps[0].canSignIn, true);
   assert.equal((await web("GET", "/auth/session", site.session)).json().accounts.length, 1);
   const path = "/auth/profile/apps/" + settings.apps[0].id;
-  await web("DELETE", path, music.session);
+  await web("DELETE", path, other.session);
   assert.equal((await native("/auth/app/collect", "Bearer " + paired.token, {})).statusCode, 200);
   await web("POST", "/auth/profile", site.session, { history: "me" });
   const played = { ...track, id: "906100" };
@@ -378,20 +421,66 @@ test("a signed-in site profile can link and revoke an app using a different Yand
   assert.equal((await native("/auth/app/collect", "Bearer " + paired.token, {})).statusCode, 401);
   assert.equal((await web("GET", "/auth/profile", browserSession)).statusCode, 401);
   assert.equal((await pendingLogin.finish()).statusCode, 410);
-  const detached = (await web("GET", "/auth/profile", site.session)).json();
-  assert.equal(detached.settings.handle, site.handle);
-  assert.equal(detached.page.history[0].track.id, played.id);
+  assert.equal((await native("/auth/desktop/approve", "Bearer " + paired.loginToken, pendingLogin.body)).statusCode, 401);
+  assert.equal((await web("GET", "/auth/profile", site.session)).json().page.history[0].track.id, played.id);
 
-  const relink = await web("POST", "/auth/desktop/start", site.session, { link: true });
-  const reconnect = await native("/auth/app/connect", "OAuth 9062", relink.json());
-  assert.equal(reconnect.statusCode, 200);
-  const appToken = "Bearer " + reconnect.json().token;
+  const reconnect = await pair(app, site.session, { previousToken: foreign });
+  assert.equal((await native("/auth/app/collect", "Bearer " + foreign, {})).statusCode, 200,
+    "pairing one account never revokes a different account's device");
+  const appToken = "Bearer " + reconnect.token;
   assert.equal((await native("/auth/app", appToken, undefined, "DELETE")).statusCode, 204);
   assert.equal((await web("GET", "/auth/profile", site.session)).json().apps.length, 0);
 
   const pending = await web("POST", "/auth/desktop/start", site.session, { link: true });
   await web("POST", "/auth/logout", site.session);
-  assert.equal((await native("/auth/app/connect", "OAuth 9062", pending.json())).statusCode, 410);
+  assert.equal((await preview(pending.json().ticket)).statusCode, 410);
+  assert.equal((await native("/auth/app/connect", undefined, { ticket: pending.json().ticket })).statusCode, 410);
+});
+
+test("expired, cancelled and superseded pairing tickets never issue keys", async t => {
+  const { app, person, web, native } = social(t);
+  const site = await person(9081);
+  const start = cookies => app.inject({ method: "POST", url: "/auth/desktop/start", headers: { origin },
+    cookies: { session: site.session, ...cookies }, payload: { link: true } });
+  const redeem = ticket => native("/auth/app/connect", undefined, { ticket });
+  const preview = ticket => native("/auth/app/connect/preview", undefined, { ticket });
+  const expired = await start();
+  await db.query("UPDATE mashiro_auth.challenges SET expires_at = now() WHERE challenge = $1", [hash(expired.json().ticket)]);
+  assert.equal((await preview(expired.json().ticket)).statusCode, 410);
+  assert.equal((await redeem(expired.json().ticket)).statusCode, 410);
+  const first = await start();
+  const second = await start({ desktop: first.cookies[0].value });
+  assert.equal((await redeem(first.json().ticket)).statusCode, 410);
+  assert.equal((await preview(second.json().ticket)).statusCode, 200);
+  await app.inject({ method: "DELETE", url: "/auth/desktop", headers: { origin },
+    cookies: { desktop: second.cookies[0].value }, payload: { ticket: second.json().ticket } });
+  assert.equal((await redeem(second.json().ticket)).statusCode, 410);
+  const inactive = await pair(app, site.session);
+  await db.query("UPDATE mashiro_auth.app_tokens SET used_at = now() - interval '91 days' WHERE token_hash = $1", [hash(inactive.token)]);
+  const login = await web("POST", "/auth/desktop/start");
+  assert.equal((await native("/auth/desktop/approve", "Bearer " + inactive.loginToken, login.json())).statusCode, 401);
+  assert.equal((await native("/auth/app/collect", "Bearer " + inactive.token, {})).statusCode, 401);
+});
+
+test("re-pairing from a device-backed browser keeps that session and revokes both old keys", async t => {
+  const { app, person, web, native } = social(t);
+  const site = await person(9082);
+  const old = await pair(app, site.session);
+  const start = await web("POST", "/auth/desktop/start");
+  assert.equal((await native("/auth/app/connect", undefined, start.json())).statusCode, 410,
+    "a browser login ticket cannot be redeemed for device keys");
+  assert.equal((await native("/auth/desktop/approve", "Bearer " + old.loginToken, start.json())).statusCode, 204);
+  const signedIn = await app.inject({ method: "POST", url: "/auth/desktop/finish", headers: { origin },
+    cookies: { desktop: start.cookies[0].value }, payload: start.json() });
+  assert.equal(signedIn.statusCode, 200);
+  const session = signedIn.cookies.find(cookie => cookie.name === "session").value;
+  const current = await pair(app, session, { previousToken: old.token });
+  assert.equal(current.profile.handle, site.handle);
+  assert.ok((await web("GET", "/auth/session", session)).json().user);
+  assert.equal((await native("/auth/app/collect", "Bearer " + old.token, {})).statusCode, 401);
+  const next = await web("POST", "/auth/desktop/start");
+  assert.equal((await native("/auth/desktop/approve", "Bearer " + old.loginToken, next.json())).statusCode, 401);
+  assert.equal((await native("/auth/desktop/approve", "Bearer " + current.loginToken, next.json())).statusCode, 204);
 });
 
 test("a new profile is private, collects nothing and hides the provider name", async t => {
@@ -429,15 +518,15 @@ test("profile settings are validated and handles are unique", async t => {
 });
 
 test("the app reports only what is allowed, and each viewer sees only their level", async t => {
-  const { person, native, web, save, view } = social(t);
+  const { app, person, native, web, save, view } = social(t);
   const owner = await person(9021);
   const friend = await person(9022);
   const stranger = await person(9023);
   assert.equal((await native("/auth/app/connect")).statusCode, 400);
-  assert.equal((await native("/auth/app/connect", "OAuth broken")).statusCode, 401);
+  assert.equal((await native("/auth/app/connect", "OAuth broken")).statusCode, 400);
   const browser = await web("POST", "/auth/app/connect", owner.session, {});
   assert.equal(browser.statusCode, 403);
-  const connected = (await native("/auth/app/connect", "OAuth 9021", { device: "Windows" })).json();
+  const connected = await pair(app, owner.session, { device: "Windows" });
   assert.equal(connected.handle, owner.handle);
   assert.deepEqual(connected.collected, { online: false, listening: false, history: false, stats: false });
   const bearer = "Bearer " + connected.token;
@@ -538,20 +627,22 @@ test("the app reports only what is allowed, and each viewer sees only their leve
   assert.equal((await report({})).statusCode, 200);
   await web("DELETE", "/auth/profile/apps/" + id, owner.session);
   assert.equal((await report({})).statusCode, 401);
-  const next = "Bearer " + (await native("/auth/app/connect", "OAuth 9021", {})).json().token;
+  const next = "Bearer " + (await pair(app, owner.session)).token;
   assert.equal((await native("/auth/app", next, undefined, "DELETE")).statusCode, 204);
   assert.equal((await native("/auth/app", next, undefined, "DELETE")).statusCode, 401);
 });
 
-test("unlinking Yandex disconnects the app", async t => {
-  const { person, native, oauth, web } = social(t);
+test("unlinking Yandex revokes legacy keys but not devices explicitly paired to the site profile", async t => {
+  const { app, person, native, oauth, web } = social(t);
   const owner = await person(9031);
   await oauth("discord", "app-discord", owner.session);
-  const token = (await native("/auth/app/connect", "OAuth 9031", {})).json().token;
+  const token = await legacyDevice(owner.handle);
+  const paired = await pair(app, owner.session);
   const { accounts } = (await web("GET", "/auth/session", owner.session)).json();
   const yandex = accounts.find(account => account.provider === "yandex").id;
   assert.equal((await web("DELETE", "/auth/accounts/" + yandex, owner.session)).statusCode, 204);
   assert.equal((await native("/auth/app/activity", "Bearer " + token, {})).statusCode, 401);
+  assert.equal((await native("/auth/app/activity", "Bearer " + paired.token, {})).statusCode, 200);
 });
 
 test("friends: requests, privacy of closed profiles and removal", async t => {
@@ -600,10 +691,10 @@ test("old activity expires", async t => {
 test("the app learns the name from the site and gets a pass for one device", async t => {
   const { createPublicKey, verify } = await import("node:crypto");
   const seed = Buffer.alloc(32, 7).toString("base64url");
-  const { person, native, save, web } = social(t, { TOGETHER_SEED: seed });
+  const { app, person, native, save, web } = social(t, { TOGETHER_SEED: seed });
   const owner = await person(9061);
   await save(owner, { displayName: "Лена" });
-  const connected = (await native("/auth/app/connect", "OAuth 9061", {})).json();
+  const connected = await pair(app, owner.session);
   assert.equal(connected.profile.handle, owner.handle);
   assert.equal(connected.profile.name, "Лена");
   const bearer = "Bearer " + connected.token;
@@ -628,9 +719,9 @@ test("the app learns the name from the site and gets a pass for one device", asy
 });
 
 test("without a signing key rooms keep working the old way", async t => {
-  const { person, native } = social(t);
-  await person(9062);
-  const { token } = (await native("/auth/app/connect", "OAuth 9062", {})).json();
+  const { app, person, native } = social(t);
+  const owner = await person(9062);
+  const { token } = await pair(app, owner.session);
   assert.equal((await native("/auth/app/together", "Bearer " + token, { key: "ab".repeat(32) })).statusCode, 503);
 });
 

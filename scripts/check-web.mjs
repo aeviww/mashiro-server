@@ -34,13 +34,13 @@ async function start(file, port, path) {
   throw new Error("Startup timeout " + file);
 }
 
-async function call(path, status, { method = "GET", headers = {}, body } = {}) {
+async function call(path, status, { method = "GET", headers = {}, body, redirect = "error" } = {}) {
   const res = await fetch(origin + path, {
-    method, redirect: "error", signal: AbortSignal.timeout(8000),
+    method, redirect, signal: AbortSignal.timeout(8000),
     headers: { ...(body && { "content-type": "application/json" }), ...headers },
     body: body && JSON.stringify(body),
   });
-  console.log(method, path, res.status);
+  console.log(method, path.split("?")[0], res.status);
   assert.equal(res.status, status);
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
   return res;
@@ -55,11 +55,14 @@ function readCookie(res, name) {
 try {
   pg = await startPostgres(join(dir, "pg"), Number(process.env.CHECK_PG_PORT || 55434));
   db = await connect(pg.connectionString);
-  auth = createAuth({ db, env, send: async (url, opts) => {
-    assert.equal(url, "https://api.music.yandex.net/account/status");
-    const identity = { "OAuth fixture": 7, "OAuth second": 8 }[opts.headers.authorization];
-    assert.ok(identity);
-    return Response.json({ result: { account: { uid: identity, displayName: "Tester" } } });
+  auth = createAuth({ db, env: { ...env, YANDEX_CLIENT_ID: "fixture", YANDEX_CLIENT_SECRET: "fixture" }, send: async (url, opts) => {
+    if (url === "https://oauth.yandex.ru/token") {
+      assert.equal(opts.body.get("code"), "fixture");
+      return Response.json({ access_token: "fixture-profile-only" });
+    }
+    assert.equal(url, "https://login.yandex.ru/info?format=json");
+    assert.equal(opts.headers.authorization, "OAuth fixture-profile-only");
+    return Response.json({ id: "7", display_name: "Tester" });
   } });
   await auth.listen({ host: env.HOST, port: Number(ports.AUTH_PORT) });
   await start("apps/core/server.mjs", ports.API_PORT, "/api/health");
@@ -83,16 +86,13 @@ try {
   const draft = { name: "Fixture", description: "Test", volumeDisplay: "both", palette: { ...theme.palette, background: [1, 2, 3] } };
   await call("/auth/themes/publish", 401, { ...post, body: draft });
   await call("/auth/desktop/start", 403, { method: "POST" });
-  const startLogin = await call("/auth/desktop/start", 200, post);
-  const cookie = readCookie(startLogin, "desktop");
-  const body = await startLogin.json();
-  const finish = { method: "POST", headers: { origin, cookie }, body };
-  await call("/auth/desktop/finish", 202, finish);
-  const approve = { method: "POST", headers: { authorization: "OAuth fixture" }, body };
-  await call("/auth/desktop/approve", 204, approve);
-  await call("/auth/desktop/approve", 410, approve);
-  const signedIn = await call("/auth/desktop/finish", 200, finish);
-  assert.deepEqual(await signedIn.json(), { pending: false, offerLink: true });
+  // The browser runs its own limited OAuth flow before it can link the app.
+  const login = await call("/auth/yandex/login", 302, { redirect: "manual" });
+  const oauth = new URL(login.headers.get("location")).searchParams;
+  assert.equal(oauth.get("scope"), "login:info login:avatar");
+  const signedIn = await call("/auth/yandex/callback?code=fixture&state=" + oauth.get("state"), 302, {
+    redirect: "manual", headers: { cookie: readCookie(login, "oauth_state") },
+  });
   const session = readCookie(signedIn, "session");
   const headers = { origin, cookie: session };
   const profile = await call("/auth/session", 200, { headers });
@@ -102,21 +102,26 @@ try {
   assert.equal(social.settings.visibility, "private");
   const pairing = await call("/auth/desktop/start", 200, { method: "POST", headers, body: { link: true } });
   const pairCookies = session + "; " + readCookie(pairing, "desktop");
-  const pairTicket = await pairing.json();
+  const { ticket, account } = await pairing.json();
+  const pairTicket = { ticket };
   const pairFinish = { method: "POST", headers: { origin, cookie: pairCookies }, body: pairTicket };
   await call("/auth/desktop/finish", 202, pairFinish);
-  const paired = await (await call("/auth/app/connect", 200, {
-    method: "POST", headers: { authorization: "OAuth second" }, body: pairTicket,
-  })).json();
+  assert.deepEqual(await (await call("/auth/app/connect/preview", 200, {
+    method: "POST", body: pairTicket,
+  })).json(), account);
+  await call("/auth/app/connect", 400, {
+    method: "POST", headers: { authorization: "OAuth old-music-token" }, body: pairTicket,
+  });
+  const paired = await (await call("/auth/app/connect", 200, { method: "POST", body: pairTicket })).json();
   assert.equal(paired.profile.handle, social.settings.handle);
   await call("/auth/desktop/finish", 200, pairFinish);
   const throughApp = await call("/auth/desktop/start", 200, post);
   const throughAppCookie = readCookie(throughApp, "desktop");
   const throughAppTicket = await throughApp.json();
-  await call("/auth/desktop/approve", 204, {
-    method: "POST", headers: { authorization: "OAuth second" },
-    body: { ...throughAppTicket, appToken: paired.token },
-  });
+  const approve = { method: "POST", headers: { authorization: "Bearer " + paired.loginToken }, body: throughAppTicket };
+  await call("/auth/desktop/approve", 409, { ...approve, headers: { authorization: "Bearer " + paired.token } });
+  await call("/auth/desktop/approve", 204, approve);
+  await call("/auth/desktop/approve", 410, approve);
   const linkedLogin = await call("/auth/desktop/finish", 200, {
     method: "POST", headers: { origin, cookie: throughAppCookie }, body: throughAppTicket,
   });
@@ -130,8 +135,10 @@ try {
   await call("/auth/profile", 401, { headers: { cookie: throughAppSession } });
   await call("/auth/users/" + social.settings.handle, 404);
   await call("/auth/profile", 200, { method: "POST", headers, body: { visibility: "public", listening: "public" } });
-  const app = { method: "POST", headers: { authorization: "OAuth fixture" }, body: { device: "Windows" } };
-  await call("/auth/app/connect", 403, { ...app, headers: { ...app.headers, origin } });
+  const nextPairing = await call("/auth/desktop/start", 200, { method: "POST", headers, body: { link: true } });
+  const nextTicket = (await nextPairing.json()).ticket;
+  const app = { method: "POST", body: { ticket: nextTicket, device: "Windows" } };
+  await call("/auth/app/connect", 403, { ...app, headers: { origin } });
   const { token } = await (await call("/auth/app/connect", 200, app)).json();
   const playing = { id: "1", title: "Song", artist: "Band",
     cover: "https://music-avatars.music.yandex.net/get-music-content/1/test/200x200" };

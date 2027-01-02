@@ -20,7 +20,7 @@ export async function startPostgres(directory, port) {
     password,
     authMethod: "scram-sha-256",
     initdbFlags: ["--encoding=UTF8", "--locale=C"],
-    postgresFlags: ["-h", "127.0.0.1"],
+    postgresFlags: ["-h", "127.0.0.1", "-c", "unix_socket_directories="],
     autoRehydrateSymlinks: true,
     onLog(message) {
       if (/ERROR|FATAL|PANIC/.test(message)) console.error(message);
