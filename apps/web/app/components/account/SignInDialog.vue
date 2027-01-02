@@ -13,7 +13,7 @@ const props = defineProps({
 
 const dialog = ref()
 const route = useRoute()
-const { message, busy, code, desktopLink, desktopAvailable, desktopSite, desktopSignInUrl, offerLink, linked, login, reset, clearOffer } = useSignIn({
+const { message, busy, code, desktopLink, pairingAccount, desktopAvailable, desktopSite, desktopSignInUrl, offerLink, linked, login, reset, clearOffer } = useSignIn({
   refresh: () => props.refresh(),
   close: () => dialog.value.close(),
 })
@@ -72,11 +72,14 @@ onMounted(() => {
         </template>
         <p v-else-if="!data" class="sign-in-description" role="status">Проверяем вход…</p>
         <template v-else-if="code">
-          <p class="sign-in-description">Открой mashiro, сверь код и {{ offerLink ? 'подтверди привязку' : 'подтверди вход' }}.</p>
+          <p v-if="pairingAccount" class="sign-in-description">
+            Свяжите устройство с профилем <b>@{{ pairingAccount.handle }}</b>. Сверьте профиль и код в mashiro.
+          </p>
+          <p v-else class="sign-in-description">Откройте mashiro, сверьте код и подтвердите вход.</p>
           <div class="sign-in-code" role="status" aria-label="Код подтверждения">
             <code>{{ code }}</code>
           </div>
-          <p class="sign-in-note">Код действует 2 минуты. Не передавай его другим людям.</p>
+          <p class="sign-in-note">Код действует 2 минуты. Не передавайте его другим людям.</p>
           <a class="sign-in-primary" :href="desktopLink">
             <Icon name="tabler:device-desktop" size="21" aria-hidden="true" />
             Открыть mashiro
@@ -87,7 +90,10 @@ onMounted(() => {
         <p v-else-if="busy" class="sign-in-description" role="status">Ждём подтверждения…</p>
         <template v-else-if="offerLink && data.user">
           <p v-if="linked" class="sign-in-description" role="status">Приложение привязано.</p>
-          <p v-else class="sign-in-description">Свяжи приложение с профилем {{ data.user.name }}, чтобы входить через mashiro.</p>
+          <template v-else>
+            <p class="sign-in-description">Начните привязку в настройках mashiro. Затем подтвердите её здесь для профиля {{ data.user.name }}.</p>
+            <p class="sign-in-note">Это устройство сможет подтверждать вход на сайт. Токен Яндекс Музыки останется в приложении.</p>
+          </template>
           <button v-if="!linked && desktopAvailable" type="button" class="sign-in-primary" @click="login('link')">
             <Icon name="tabler:device-desktop" size="21" aria-hidden="true" />
             Привязать приложение
@@ -96,8 +102,11 @@ onMounted(() => {
           <NuxtLink class="sign-in-option" to="/profile" @click="dialog.close()">{{ linked ? 'Мой профиль' : 'Перейти в профиль' }}</NuxtLink>
         </template>
         <template v-else>
-          <template v-if="desktopAvailable">
-            <p class="sign-in-description">Если ты уже вошёл в Яндекс в приложении, подтверди вход там.</p>
+          <template v-if="route.query.connect === 'app'">
+            <p class="sign-in-description">Сначала войдите на сайт. Затем свяжите этот профиль с приложением.</p>
+          </template>
+          <template v-else-if="desktopAvailable">
+            <p class="sign-in-description">Если устройство уже привязано, подтвердите вход в mashiro.</p>
             <button type="button" class="sign-in-primary" @click="login('desktop')">
               <Icon name="tabler:device-desktop" size="21" />
               Через приложение

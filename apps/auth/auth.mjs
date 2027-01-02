@@ -53,7 +53,7 @@ export function createAuth({ db, env = process.env, send = fetch }) {
         return reply.code(403).send();
       }
     }
-    if (/\/(login|link|options|start|connect)$/.test(req.routeOptions.url)) {
+    if (/\/(login|link|options|start|connect|preview|approve)$/.test(req.routeOptions.url)) {
       const result = issuance.take(clientIp(req, { trustProxy: env.TRUST_PROXY === "1" }));
       if (!result.ok) return reply.header("Retry-After", result.retryAfter).code(429).send();
     }
@@ -78,9 +78,9 @@ export function createAuth({ db, env = process.env, send = fetch }) {
   app.register(sessionRoutes, options);
   app.register(accountRoutes, options);
   app.register(passkeyRoutes, options);
-  app.register(desktopRoutes, { ...options, send });
+  app.register(desktopRoutes, options);
   const authorized = appAuthorization(db);
-  app.register(appRoutes, { db, send, pass, authorized });
+  app.register(appRoutes, { db, pass, authorized });
   app.register(inviteRoutes, { db, authorized });
   // The relay operator copies this into MASHIRO_SITE_KEY.
   app.get("/auth/together-key", async (_, reply) => pass ? { key: pass.publicKey } : reply.code(404).send());

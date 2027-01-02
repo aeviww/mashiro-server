@@ -1,58 +1,49 @@
-import { hash, randomToken } from "../tokens.mjs";
-import { findUser, issueSession, loginProfile, sessionLifetime, transaction } from "../db/sessions.mjs";
-import { yandexAccount } from "../yandex.mjs";
+import { appBearer, hash, randomToken, ticketBody, validToken } from "../tokens.mjs";
+import { findUser, issueSession, sessionLifetime, transaction } from "../db/sessions.mjs";
+import { ensureProfile } from "../db/social.mjs";
 
-export async function desktopRoutes(app, { db, cookies, send }) {
+export async function desktopRoutes(app, { db, cookies }) {
   app.post("/auth/desktop/start", async (req, reply) => {
     const link = req.body?.link === true;
-    if (link && !await findUser(db, req.cookies.session)) return reply.code(401).send();
+    const user = await findUser(db, req.cookies.session);
+    if (link && !user) return reply.code(401).send();
+    if (!link && user) return reply.code(409).send();
+    const profile = link ? await ensureProfile(db, user.id) : null;
     const browser = randomToken();
     const ticket = randomToken();
-    await db.query(`INSERT INTO mashiro_auth.challenges (browser_hash, kind, challenge, session_hash)
+    await db.query(`WITH replaced AS (
+      DELETE FROM mashiro_auth.challenges WHERE browser_hash = $5 AND kind IN ('desktop', 'app-link')
+    ) INSERT INTO mashiro_auth.challenges (browser_hash, kind, challenge, session_hash)
       VALUES ($1, $2, $3, $4)`, [hash(browser), link ? "app-link" : "desktop", hash(ticket),
-      link ? hash(req.cookies.session) : null]);
+      link ? hash(req.cookies.session) : null, req.cookies.desktop ? hash(req.cookies.desktop) : null]);
     reply.setCookie("desktop", browser, { ...cookies, maxAge: 120 });
-    return { ticket };
+    return { ticket, ...(profile && { account: { name: profile.display_name || "@" + profile.handle, handle: profile.handle } }) };
   });
 
-  // Only the native client calls this endpoint. Never accept a client-supplied UID.
+  // Only the separate browser-login key from explicit pairing can approve a sign-in.
+  // The key used for activity, friends, and sharing cannot upgrade itself to a web session.
   app.post("/auth/desktop/approve", async (req, reply) => {
-    const { ticket, appToken } = req.body ?? {};
-    const authorization = req.headers.authorization;
-    if (typeof ticket !== "string" || !/^[\w-]{43}$/.test(ticket) || !/^OAuth \S+$/.test(authorization)) {
-      return reply.code(400).send();
-    }
-    if (appToken != null && (typeof appToken !== "string" || !/^[\w-]{43}$/.test(appToken))) {
-      return reply.code(400).send();
-    }
-    const claim = await db.query(`UPDATE mashiro_auth.challenges SET kind = 'checking'
-      WHERE kind = 'desktop' AND challenge = $1 AND expires_at > now() RETURNING browser_hash`, [hash(ticket)]);
-    if (!claim.rowCount) return reply.code(410).send();
-    const profile = await yandexAccount(authorization, send).catch(() => null);
-    let status = profile ? 204 : 401;
-    let kind = profile ? "approved" : "denied";
-    let approved = profile;
-    if (profile && appToken) {
-      const appTokenHash = hash(appToken);
-      const { rowCount } = await db.query(`SELECT 1 FROM mashiro_auth.app_tokens device
-        LEFT JOIN mashiro_auth.accounts identity ON identity.provider = 'yandex' AND identity.subject = $2
-        WHERE device.token_hash = $1 AND device.used_at >= now() - interval '90 days'
-          AND (device.desktop_subject = $2 OR
-            (device.desktop_subject IS NULL AND device.account_id = coalesce(identity.owner_id, identity.id)))`,
-      [appTokenHash, profile.id]);
-      status = rowCount ? 204 : 409;
-      kind = rowCount ? "app-login" : "denied";
-      approved = rowCount ? { appTokenHash } : null;
-    }
-    const result = await db.query(`UPDATE mashiro_auth.challenges SET kind = $2, profile = $3
-      WHERE browser_hash = $1 AND kind = 'checking' AND expires_at > now()`,
-      [claim.rows[0].browser_hash, kind, approved]);
-    if (!result.rowCount) return reply.code(410).send();
-    return reply.code(status).send();
+    if (!ticketBody(req.body)) return reply.code(400).send();
+    const { ticket } = req.body;
+    const token = appBearer(req.headers.authorization);
+    if (!token) return reply.code(401).send();
+    const { rows: [result] } = await db.query(`WITH device AS (
+      SELECT token_hash FROM mashiro_auth.app_tokens
+      WHERE login_token_hash = $2 AND used_at >= now() - interval '90 days'
+    ), approved AS (
+      UPDATE mashiro_auth.challenges SET kind = 'app-login',
+        profile = jsonb_build_object('appTokenHash', device.token_hash)
+      FROM device WHERE kind = 'desktop' AND challenge = $1 AND expires_at > now()
+      RETURNING 1
+    ) SELECT EXISTS (SELECT 1 FROM device) AS valid, EXISTS (SELECT 1 FROM approved) AS approved,
+      EXISTS (SELECT 1 FROM mashiro_auth.app_tokens
+              WHERE token_hash = $2 AND used_at >= now() - interval '90 days') AS regular`,
+    [hash(ticket), hash(token)]);
+    return reply.code(result.approved ? 204 : result.valid ? 410 : result.regular ? 409 : 401).send();
   });
 
   app.post("/auth/desktop/finish", async (req, reply) => {
-    if (!req.cookies.desktop || typeof req.body?.ticket !== "string" || !/^[\w-]{43}$/.test(req.body.ticket)) return reply.code(410).send();
+    if (!req.cookies.desktop || !ticketBody(req.body)) return reply.code(410).send();
     const token = await transaction(db, async client => {
       const row = await client.query(`SELECT kind, profile, session_hash FROM mashiro_auth.challenges
         WHERE browser_hash = $1 AND challenge = $2 AND expires_at > now() FOR UPDATE`,
@@ -66,30 +57,30 @@ export async function desktopRoutes(app, { db, cookies, send }) {
         await client.query("DELETE FROM mashiro_auth.challenges WHERE browser_hash = $1", [hash(req.cookies.desktop)]);
         return true;
       }
-      if (item.kind !== "approved" && item.kind !== "app-login") return;
+      // Do not turn old, Yandex-token approvals into logins after the migration, or switch an
+      // account if another tab has signed in since this browser asked the app to approve.
+      if (await findUser(client, req.cookies.session)) return null;
+      if (item.kind !== "app-login") return item.kind === "desktop" ? undefined : null;
       await client.query("DELETE FROM mashiro_auth.challenges WHERE browser_hash = $1", [hash(req.cookies.desktop)]);
-      if (item.kind === "app-login") {
-        const { appTokenHash } = item.profile;
-        const { rows: [device] } = await client.query(`UPDATE mashiro_auth.app_tokens SET used_at = now()
-          WHERE token_hash = $1 AND used_at >= now() - interval '90 days' RETURNING account_id`, [appTokenHash]);
-        return device ? issueSession(client, device.account_id, req, "desktop", appTokenHash) : null;
-      }
-      const session = await loginProfile(client, item.profile, req, "desktop");
-      return { session };
+      const { appTokenHash } = item.profile ?? {};
+      if (!validToken(appTokenHash)) return null;
+      const { rows: [device] } = await client.query(`UPDATE mashiro_auth.app_tokens SET used_at = now()
+        WHERE token_hash = $1 AND login_token_hash IS NOT NULL
+          AND used_at >= now() - interval '90 days' RETURNING account_id`, [appTokenHash]);
+      return device ? issueSession(client, device.account_id, req, "desktop", appTokenHash) : null;
     });
     if (token === undefined) return reply.code(202).send({ pending: true });
     reply.clearCookie("desktop", cookies);
     if (!token) return reply.code(410).send();
     if (token === true) return { pending: false };
-    const session = typeof token === "string" ? token : token.session;
-    reply.setCookie("session", session, { ...cookies, maxAge: sessionLifetime });
-    return { pending: false, ...(typeof token === "object" && { offerLink: true }) };
+    reply.setCookie("session", token, { ...cookies, maxAge: sessionLifetime });
+    return { pending: false };
   });
 
   app.delete("/auth/desktop", async (req, reply) => {
     if (req.cookies.desktop) {
       const { ticket } = req.body ?? {};
-      if (ticket !== undefined && (typeof ticket !== "string" || !/^[\w-]{43}$/.test(ticket))) {
+      if (ticket !== undefined && !validToken(ticket)) {
         return reply.code(400).send();
       }
       const removed = await db.query(`DELETE FROM mashiro_auth.challenges
